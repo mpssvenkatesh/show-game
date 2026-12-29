@@ -92,8 +92,11 @@ input, select { width: 100%; min-width: 0; font: inherit; font-size: 1.15rem; fo
 .ended .table { height: auto; margin: 0; } .ended .table::before { display: none; } .ended .middle { width: auto; } .ended .table .status { min-height: 3.2rem; font-size: 1.25rem; }
 .host { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
 .host button { font: inherit; font-size: .95rem; font-weight: 700; padding: .35rem .9rem; border: 0; border-radius: 10px; background: #ece8fd; color: var(--violet-d); cursor: pointer; }
-.fly { position: fixed; z-index: 3; pointer-events: none; }
-.fly.back { aspect-ratio: 3 / 4; border-radius: 7px; border: 3px solid #fff; background: repeating-linear-gradient(45deg, #5b3fd6 0 5px, #7d6bf0 5px 10px); box-shadow: 0 5px 12px #25204d55; }
+/* A chit on its way: the chit on one side, folded paper on the other */
+.slip { position: fixed; z-index: 3; pointer-events: none; perspective: 600px; filter: drop-shadow(0 10px 8px #25204d59); }
+.paper { position: relative; aspect-ratio: 3 / 4; transform-style: preserve-3d; }
+.paper > * { position: absolute; inset: 0; backface-visibility: hidden; }
+.paper .back { transform: rotateY(180deg); border-radius: 12%; border: 2px solid var(--violet); background: linear-gradient(#0000 49%, #b9a26a 49% 51%, #0000 51%), linear-gradient(90deg, #0000 48.5%, #b9a26a 48.5% 51.5%, #0000 51.5%), linear-gradient(135deg, #fffdf2 50%, #f6e7b4 50%); }
 
 .timer { height: 10px; border-radius: 5px; background: #fff; box-shadow: inset 0 0 0 2px var(--line); overflow: hidden; margin-bottom: 1rem; }
 .timer i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #dc2360, #ff9d1f 35%, #23b26d); transform-origin: left; }
@@ -111,10 +114,12 @@ input, select { width: 100%; min-width: 0; font: inherit; font-size: 1.15rem; fo
 .chit:active:not(:disabled) { transform: scale(.93); }
 .chit.deal { animation: deal .45s cubic-bezier(.3, 1.4, .5, 1) backwards; }
 .chit.deal:nth-child(2) { animation-delay: .07s; } .chit.deal:nth-child(3) { animation-delay: .14s; } .chit.deal:nth-child(4) { animation-delay: .21s; }
-.chit.new { animation: arrive .4s .3s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+/* Hidden until the slip lands on it (SLIP_MS in app.js) */
+.chit.new { animation: arrive .25s .72s ease-out backwards; }
 .four .chit { animation: cheer .5s infinite alternate ease-in-out; } .four .chit:nth-child(even) { animation-delay: -.5s; }
+.four .chit.new { animation: arrive .25s .72s ease-out backwards, cheer .5s 1s infinite alternate ease-in-out; }
 @keyframes deal { from { transform: translateY(60px) scale(.5) rotate(14deg); opacity: 0; } }
-@keyframes arrive { from { transform: scale(.4) rotate(16deg); opacity: 0; } }
+@keyframes arrive { from { opacity: 0; } 1% { transform: scale(1.12); opacity: 1; } }
 @keyframes cheer { to { transform: translateY(-9px) rotate(2deg); } }
 /* Round and in the middle of the table, like the pile in UNO */
 .show { width: 104px; height: 104px; padding: 0; margin: 0; border-radius: 50%; border: 5px solid #fff; font-size: 1.75rem; line-height: 1; letter-spacing: .02em; box-shadow: 0 6px 0 var(--pink-d), 0 12px 16px #25204d40; }

@@ -267,12 +267,14 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape') openChat(false); })
 
 /* ---------- Screen ---------- */
 let drawnPass = null; // so the pass animation runs once
+let flown = null; // the pass our own tap has already animated
 for (let i = 0; i < 5; i++) { // five on your turn: your four and the one you were passed
   const b = document.createElement('button');
   b.className = 'chit';
   b.onclick = () => {
     const { pass } = room.game;
-    fly(b, seat(G.nextTo(room.game, me)), true);
+    fly(b, seat(G.nextTo(room.game, me)));
+    flown = pass;
     act((r) => (r.game ? G.passChit(r.game, me, pass, i) : false));
   };
   $('hand').append(b);
@@ -389,7 +391,7 @@ function renderGame(g) {
     else if (g.last.to === me && i === mine.length - 1) b.classList.add('new');
   });
   $('hand').classList.toggle('turn', myTurn);
-  if (moved && g.last && g.last.from !== me && g.phase === 'pass') fly(seat(g.last.from), g.last.to === me ? $('hand').children[mine.length - 1] : seat(g.last.to));
+  if (moved && g.last && flown !== g.pass - 1 && g.phase === 'pass') fly(seat(g.last.from), g.last.to === me ? $('hand').children[mine.length - 1] : seat(g.last.to));
   if (moved && myTurn) navigator.vibrate?.(60);
 
   const mustTap = g.phase === 'race' && !tapped.includes(me);
@@ -404,19 +406,33 @@ function renderGame(g) {
   $('next').textContent = over ? 'Play again' : g.round === g.rounds - 1 ? 'Last round' : 'Next round';
 }
 
-// A chit crosses the table. Yours shows its face, everyone else's stays face down.
-function fly(from, to, face) {
-  const a = from?.getBoundingClientRect(), b = to?.getBoundingClientRect();
-  if (!a?.width || !b?.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const el = document.createElement('div'), w = face ? a.width : 34;
-  el.className = face ? 'chit fly' : 'fly back';
+// A folded slip travels across the table. It is face up only at our own hand: it folds as it
+// leaves and opens as it lands. With reduced motion it slides straight, without turning.
+const SLIP_MS = 750;
+function fly(from, to) {
+  if (!from?.offsetWidth || !to?.offsetWidth) return;
+  const middle = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const [ax, ay] = middle(from), [bx, by] = middle(to), [cx, cy] = middle(document.querySelector('.table'));
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const chit = [from, to].find((e) => e.classList.contains('chit')), w = chit?.offsetWidth ?? 46;
+  const size = (e) => (e === chit ? 1 : 46 / w), side = (e, open) => (e === chit && !calm ? open : 180);
+  const el = document.createElement('div');
+  el.className = 'slip';
   el.setAttribute('aria-hidden', 'true');
-  el.style.cssText = `${face ? from.style.cssText : ''};width:${w}px;left:${a.left + (a.width - w) / 2}px;top:${a.top}px`;
-  if (face) el.innerHTML = from.innerHTML;
+  el.style.cssText = `width:${w}px;left:${ax - w / 2}px;top:${ay - (w * 2) / 3}px`;
+  el.innerHTML = `<div class="paper"><div class="back"></div>${chit ? `<div class="chit" style="${chit.style.cssText}">${chit.innerHTML}</div>` : ''}</div>`;
   document.body.append(el);
-  const dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top - a.top;
-  el.animate([{ transform: 'none' }, { transform: `translate(${dx / 2}px, ${dy / 2 - 24}px) rotate(12deg) scale(1.1)`, offset: 0.5 }, { transform: `translate(${dx}px, ${dy}px) rotate(20deg) scale(${face ? 0.35 : 0.8})` }], { duration: 420, easing: 'ease-in-out', fill: 'forwards' });
-  setTimeout(() => el.remove(), 420);
+  // A curve that bends towards the middle of the table.
+  const bend = calm ? 0 : 0.6, kx = (ax + bx) / 2 * (1 - bend) + cx * bend, ky = (ay + by) / 2 * (1 - bend) + cy * bend;
+  const path = Array.from({ length: 13 }, (_, i) => {
+    const t = i / 12, u = 1 - t, up = calm ? 0 : Math.sin(Math.PI * t);
+    return { transform: `translate(${u * u * ax + 2 * u * t * kx + t * t * bx - ax}px, ${u * u * ay + 2 * u * t * ky + t * t * by - ay}px) rotate(${up * 20}deg) scale(${size(from) * u + size(to) * t + up * 0.35})` };
+  });
+  const timing = { duration: SLIP_MS, easing: 'ease-in-out', fill: 'forwards' };
+  el.animate(path, timing);
+  el.firstElementChild.animate([{ transform: `rotateY(${side(from, 0)}deg)` }, { transform: `rotateY(${side(to, 360)}deg)` }], timing);
+  if (to !== chit && !calm) to.animate([{ scale: 1 }, { scale: 1.4 }, { scale: 1 }], { delay: SLIP_MS - 80, duration: 320, easing: 'ease-out' });
+  setTimeout(() => el.remove(), SLIP_MS);
 }
 
 function confetti() {
