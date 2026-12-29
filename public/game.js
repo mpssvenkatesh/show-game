@@ -6,7 +6,7 @@ export const MAX_PLAYERS = 20;
 export const ROUNDS = 10;
 // One kind per player, so at least MAX_PLAYERS of them. Colours and shapes are in app.js, same order.
 export const ITEMS = [
-  ['🥭', 'Mango'], ['🦁', 'Lion'], ['🚂', 'Train'], ['🌙', 'Moon'], ['🪁', 'Kite'],
+  ['🍓', 'Strawberry'], ['🦁', 'Lion'], ['🚂', 'Train'], ['🌙', 'Moon'], ['🪁', 'Kite'],
   ['🥥', 'Coconut'], ['🐘', 'Elephant'], ['🏏', 'Cricket'], ['🌻', 'Sunflower'], ['👑', 'Crown'],
   ['🦚', 'Peacock'], ['🚀', 'Rocket'], ['🍕', 'Pizza'], ['🐸', 'Frog'], ['🎸', 'Guitar'],
   ['🐟', 'Fish'], ['☂️', 'Umbrella'], ['🔔', 'Bell'], ['🍉', 'Melon'], ['🌵', 'Cactus'],

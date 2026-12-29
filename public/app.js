@@ -15,7 +15,7 @@ const BURST = 'polygon(50% 0, 62% 14%, 80% 7%, 84% 25%, 100% 34%, 91% 50%, 100% 
 const PENTAGON = 'polygon(50% 0, 100% 38%, 82% 98%, 18% 98%, 0 38%)';
 // Colour and shape for each kind of chit, in the order of G.ITEMS.
 const LOOKS = [
-  ['#ffab1f', LEAF], // Mango
+  ['#e3263f', SHIELD], // Strawberry
   ['#ff7f45', HEXAGON], // Lion
   ['#f0506e', SQUARE], // Train
   ['#7d6bf0', CIRCLE], // Moon
