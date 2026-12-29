@@ -24,8 +24,7 @@ for (let n = G.MIN_PLAYERS; n <= G.MAX_PLAYERS; n++) for (let t = 0; t < 100; t+
     G.show(g, who); // double tap is harmless
     const rest = g.order.filter((id) => id !== who);
     for (const id of rest.slice(0, -1)) G.show(g, id);
-    assert.equal(g.scores[who], before[who] + 10);
-    assert.equal(g.scores[rest.at(-1)], before[rest.at(-1)] - 5);
+    [who, ...rest].forEach((id, i, all) => assert.equal(g.scores[id] - before[id], i === all.length - 1 ? 0 : 10 - i));
     if (g.phase === 'reveal') { const r = g.round; G.nextRound(g, r); G.nextRound(g, r); assert.equal(g.round, r + 1); }
   }
   assert.equal(g.round, G.ROUNDS);
@@ -45,11 +44,11 @@ assert.equal(g.pass, pass + 1);
 G.timeUp(g, 'pass', g.pass);
 assert.equal(g.pass, pass + 2);
 
-// Everyone who misses the race loses points; leaving restarts or ends it.
+// Everyone who misses the race gets nothing; leaving restarts or ends it.
 g = G.newGame(ids(4));
 g.hands.p1 = [5, 5, 5, 5];
 G.show(g, 'p1'); G.timeUp(g, 'race', g.pass);
-assert.deepEqual(g.scores, { p0: -5, p1: 10, p2: -5, p3: -5 });
+assert.deepEqual(g.scores, { p0: 0, p1: 10, p2: 0, p3: 0 });
 G.nextRound(g, 1);
 assert.equal(G.removePlayer(g, 'p0'), true);
 assert.equal(new Set(Object.values(g.hands).flat()).size, 3);

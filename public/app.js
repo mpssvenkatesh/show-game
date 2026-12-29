@@ -181,7 +181,8 @@ function renderGame(g) {
   const ids = ended ? [...g.order].sort((a, b) => g.scores[b] - g.scores[a]) : g.order;
   const note = (id) => {
     const at = g.shown.indexOf(id);
-    if (g.phase !== 'pass') return at === 0 ? 'Called SHOW' : at > 0 ? `Tapped ${at + 1}` : ended ? 'Too late' : 'Not yet';
+    if (ended) return `${at === 0 ? 'Called SHOW' : at > 0 ? `Tapped ${at + 1}` : 'Last'}, +${G.points(g, id)}`;
+    if (g.phase !== 'pass') return at === 0 ? 'Called SHOW' : at > 0 ? `Tapped ${at + 1}` : 'Not yet';
     return id in g.picks ? 'Ready' : room.presence[id] ? 'Choosing' : 'Offline';
   };
   $('round').textContent = `Round ${g.round} of ${G.ROUNDS}`;

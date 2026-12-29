@@ -1,9 +1,8 @@
 // SHOW rules. Pure functions on a plain game object `g`; each returns an error text or null.
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 10;
-export const ROUNDS = 5;
+export const ROUNDS = 10;
 export const WIN_POINTS = 10;
-export const LATE_POINTS = -5;
 export const ITEMS = [
   ['🥭', 'Mango'], ['🦁', 'Lion'], ['🚂', 'Train'], ['🌙', 'Moon'], ['🪁', 'Kite'],
   ['🥥', 'Coconut'], ['🐘', 'Elephant'], ['🏏', 'Cricket'], ['🌻', 'Sunflower'], ['👑', 'Crown'],
@@ -78,11 +77,11 @@ export function show(g, id) {
   return null;
 }
 
+// 10 for SHOW, then 9, 8, 7... in tapping order; 0 for anyone who did not make it.
+export const points = (g, id) => (g.shown.includes(id) ? WIN_POINTS - g.shown.indexOf(id) : 0);
+
 function finish(g) {
-  for (const id of g.order) {
-    if (id === g.shown[0]) g.scores[id] += WIN_POINTS;
-    else if (!g.shown.includes(id)) g.scores[id] += LATE_POINTS;
-  }
+  for (const id of g.order) g.scores[id] += points(g, id);
   g.phase = g.round >= ROUNDS ? 'over' : 'reveal';
 }
 
