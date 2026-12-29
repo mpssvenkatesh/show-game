@@ -1,0 +1,53 @@
+:root { --bg: #0b3530; --panel: #114a43; --paper: #fff6df; --ink: #2a1d10; --light: #f3fbf8; --soft: #a9cdc5; --red: #ff5a3c; --yellow: #ffd23f;
+  font-family: ui-rounded, "Nunito", "Segoe UI", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--light); line-height: 1.5; }
+main { max-width: 520px; margin: 0 auto; padding: 1.25rem 1rem calc(1.25rem + env(safe-area-inset-bottom)); }
+h1 { font-size: 2.2rem; line-height: 1.1; margin: .5rem 0; }
+#home h1 { font-size: clamp(4rem, 24vw, 7rem); font-weight: 900; letter-spacing: -.04em; color: var(--yellow); margin: 1rem 0 .5rem; }
+h2 { font-size: 1.2rem; margin: 2.5rem 0 .5rem; }
+#roomcode { color: var(--yellow); letter-spacing: .12em; }
+.lead { font-size: 1.15rem; margin: 0 0 1.5rem; }
+a { color: var(--yellow); }
+ol { padding-left: 1.3rem; } li { margin-bottom: .4rem; }
+label { display: block; font-weight: 700; margin: 1.2rem 0 .35rem; }
+input { width: 100%; min-width: 0; font: inherit; font-size: 1.15rem; padding: .75rem .9rem; border-radius: 10px; border: 2px solid transparent; background: var(--paper); color: var(--ink); }
+#code { text-transform: uppercase; letter-spacing: .2em; }
+.row { display: flex; gap: .6rem; }
+.btn { display: block; width: 100%; font: inherit; font-size: 1.15rem; font-weight: 800; padding: .8rem 1.2rem; border: 0; border-radius: 10px; background: var(--red); color: #1d0a05; cursor: pointer; touch-action: manipulation; }
+.btn.alt { background: var(--yellow); color: var(--ink); }
+#joinform .btn { margin-top: .8rem; } #joinform .row .btn { width: auto; margin: 0; }
+.btn:disabled { opacity: .5; cursor: default; }
+.link { display: block; margin: 1rem auto 0; padding: .6rem; font: inherit; color: var(--soft); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+.players { list-style: none; margin: 1.2rem 0; padding: 0; background: var(--panel); border-radius: 12px; overflow: hidden; }
+.players li { display: flex; align-items: center; gap: .6rem; margin: 0; padding: .5rem .9rem; min-height: 2.6rem; }
+.players li + li { border-top: 1px solid var(--bg); }
+.players .me { font-weight: 800; }
+.players .off { opacity: .55; }
+.players .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.players .note { color: var(--soft); font-weight: 400; font-size: .9rem; }
+.players b { min-width: 2.2rem; text-align: right; font-variant-numeric: tabular-nums; }
+.players button { font: inherit; font-size: .85rem; color: var(--light); background: var(--bg); border: 0; border-radius: 8px; padding: .4rem .7rem; cursor: pointer; }
+#game .players { margin: .4rem 0 .8rem; }
+.round { margin: 0; color: var(--soft); }
+.status { min-height: 3.2rem; margin: 0; display: grid; place-items: center; text-align: center; font-size: 1.15rem; font-weight: 700; }
+
+.timer { height: 6px; border-radius: 3px; background: var(--panel); overflow: hidden; margin-bottom: .9rem; }
+.timer i { display: block; height: 100%; background: var(--yellow); transform-origin: left; }
+@keyframes drain { to { transform: scaleX(0); } }
+
+.hand { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-bottom: 1rem; }
+.chit { font: inherit; aspect-ratio: 3 / 4; min-width: 0; padding: .2rem; border: 0; border-radius: 6px; background: linear-gradient(#0000 49.5%, #0001 50%, #0000 51%), var(--paper); color: var(--ink); box-shadow: 0 4px 0 #cdbf9b; cursor: pointer; touch-action: manipulation; transition: transform .15s; }
+.chit span { display: block; font-size: clamp(2rem, 11vw, 3.4rem); line-height: 1.2; }
+.chit small { font-size: clamp(.68rem, 3vw, .9rem); font-weight: 700; }
+.chit[aria-pressed=true] { transform: translateY(-10px); box-shadow: 0 0 0 4px var(--yellow), 0 14px 0 #0003; }
+.chit.new { animation: arrive .35s ease-out; }
+@keyframes arrive { from { transform: translateX(-60px) rotate(-8deg); opacity: 0; } }
+.show { font-size: 2.2rem; font-weight: 900; padding: 1.1rem; margin-bottom: .6rem; }
+.show.go { background: var(--yellow); animation: pulse .5s infinite alternate; }
+@keyframes pulse { to { transform: scale(1.03); } }
+#toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); width: max-content; max-width: 90vw; padding: .7rem 1.1rem; border-radius: 10px; background: var(--paper); color: var(--ink); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .chit, .chit.new, .show.go { animation: none; transition: none; } }

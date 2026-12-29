@@ -1,0 +1,9 @@
+{
+  "name": "show-game",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/game.test.mjs",
+    "dev": "node tests/dev.mjs"
+  }
+}

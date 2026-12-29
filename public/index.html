@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b3530">
+<title>SHOW · Pass the chits, collect four, call SHOW</title>
+<meta name="description" content="The chit-passing game, online with friends. Collect 4 of the same, call SHOW, and don't be the last hand down. Free, 3 to 10 players, no sign-up.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <section id="home">
+    <h1>SHOW</h1>
+    <p class="lead">Pass the chits. Collect four the same. Call SHOW before anyone else.</p>
+    <form id="joinform" autocomplete="off">
+      <label for="name">Your name</label>
+      <input id="name" maxlength="14">
+      <button type="button" class="btn" id="create">Create a room</button>
+      <label for="code">Or join with a room code</label>
+      <div class="row"><input id="code" maxlength="4" autocapitalize="characters" spellcheck="false"><button class="btn alt">Join</button></div>
+    </form>
+    <h2>How to play</h2>
+    <ol>
+      <li>Everyone gets 4 chits. Choose one to pass; when all have chosen, the chits move to the next player.</li>
+      <li>Got 4 of the same? Tap SHOW for 10 points.</li>
+      <li>Everyone else must then tap as fast as they can. The last one loses 5 points.</li>
+      <li>The highest score after 5 rounds wins.</li>
+    </ol>
+    <p><a href="https://squadplay.in">More games on SquadPlay</a></p>
+  </section>
+
+  <section id="lobby" hidden>
+    <h1>Room <span id="roomcode"></span></h1>
+    <p class="lead" id="lobbyhint"></p>
+    <button class="btn alt" id="share">Share room link</button>
+    <ul class="players" id="lobbyplayers"></ul>
+    <button class="btn" id="start">Start game</button>
+    <button class="link leave">Leave room</button>
+  </section>
+
+  <section id="game" hidden>
+    <p class="round" id="round"></p>
+    <p class="status" id="status" role="status"></p>
+    <div class="timer" id="timer"><i></i></div>
+    <div class="hand" id="hand"></div>
+    <button class="btn show" id="show">SHOW</button>
+    <button class="btn" id="next" hidden></button>
+    <ul class="players" id="players"></ul>
+    <button class="link leave">Leave game</button>
+  </section>
+</main>
+<div id="toast" role="alert" hidden></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
