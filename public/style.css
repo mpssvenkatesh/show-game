@@ -51,6 +51,14 @@ input { width: 100%; min-width: 0; font: inherit; font-size: 1.15rem; font-weigh
 .players .note.done { color: #0b6b3f; font-weight: 700; }
 .players b { min-width: 2.2rem; text-align: right; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 .players button { font: inherit; font-size: .9rem; font-weight: 700; color: var(--violet-d); background: #ece8fd; border: 0; border-radius: 10px; padding: .35rem .7rem; cursor: pointer; }
+/* Big groups: two columns, with a green row instead of the word */
+.players.many { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.many li { gap: .4rem; padding: .25rem .6rem; min-height: 2.5rem; }
+.many li:nth-child(2) { border-top: 0; }
+.many .ava { width: 1.6rem; height: 1.6rem; font-size: .9rem; }
+.many .note { position: absolute; clip-path: inset(50%); }
+.many .in { background: #d3f3e0; }
+.many b { min-width: 1.6rem; }
 #game .players { margin: .9rem 0 .8rem; }
 .players .rank { width: 1.4rem; font-weight: 800; color: var(--pink); }
 .round { margin: 0; color: var(--soft); font-weight: 700; }

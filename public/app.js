@@ -1,19 +1,40 @@
 import * as G from './game.js';
 import { firebaseConfig } from './firebase-config.js';
 
-const PASS_MS = 15000, RACE_MS = 6000, OFFLINE_MS = 2000;
+const PASS_MS = 30000, RACE_MS = 10000, OFFLINE_MS = 2000;
+// Shapes behind the picture on a chit.
+const LEAF = 'inset(3% round 50% 12%)';
+const HEXAGON = 'polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%)';
+const SQUARE = 'inset(6% round 20%)';
+const CIRCLE = 'circle(48%)';
+const DIAMOND = 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)';
+const OCTAGON = 'polygon(30% 3%, 70% 3%, 97% 30%, 97% 70%, 70% 97%, 30% 97%, 3% 70%, 3% 30%)';
+const ARCH = 'inset(3% 6% round 50% 50% 12% 12%)';
+const SHIELD = 'polygon(4% 4%, 96% 4%, 96% 60%, 50% 100%, 4% 60%)';
+const BURST = 'polygon(50% 0, 62% 14%, 80% 7%, 84% 25%, 100% 34%, 91% 50%, 100% 66%, 84% 75%, 80% 93%, 62% 86%, 50% 100%, 38% 86%, 20% 93%, 16% 75%, 0 66%, 9% 50%, 0 34%, 16% 25%, 20% 7%, 38% 14%)';
+const PENTAGON = 'polygon(50% 0, 100% 38%, 82% 98%, 18% 98%, 0 38%)';
 // Colour and shape for each kind of chit, in the order of G.ITEMS.
 const LOOKS = [
-  ['#ffab1f', 'inset(3% round 50% 12%)'], // Mango: leaf
-  ['#ff7f45', 'polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%)'], // Lion: hexagon
-  ['#f0506e', 'inset(6% round 20%)'], // Train: square
-  ['#7d6bf0', 'circle(48%)'], // Moon: circle
-  ['#23b9d3', 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)'], // Kite: diamond
-  ['#b27b52', 'polygon(30% 3%, 70% 3%, 97% 30%, 97% 70%, 70% 97%, 30% 97%, 3% 70%, 3% 30%)'], // Coconut: octagon
-  ['#7e9bc0', 'inset(3% 6% round 50% 50% 12% 12%)'], // Elephant: arch
-  ['#2fb574', 'polygon(4% 4%, 96% 4%, 96% 60%, 50% 100%, 4% 60%)'], // Cricket: shield
-  ['#f5d020', 'polygon(50% 0, 62% 14%, 80% 7%, 84% 25%, 100% 34%, 91% 50%, 100% 66%, 84% 75%, 80% 93%, 62% 86%, 50% 100%, 38% 86%, 20% 93%, 16% 75%, 0 66%, 9% 50%, 0 34%, 16% 25%, 20% 7%, 38% 14%)'], // Sunflower: burst
-  ['#e05cc0', 'polygon(50% 0, 100% 38%, 82% 98%, 18% 98%, 0 38%)'], // Crown: pentagon
+  ['#ffab1f', LEAF], // Mango
+  ['#ff7f45', HEXAGON], // Lion
+  ['#f0506e', SQUARE], // Train
+  ['#7d6bf0', CIRCLE], // Moon
+  ['#23b9d3', DIAMOND], // Kite
+  ['#b27b52', OCTAGON], // Coconut
+  ['#7e9bc0', ARCH], // Elephant
+  ['#2fb574', SHIELD], // Cricket
+  ['#f5d020', BURST], // Sunflower
+  ['#e05cc0', PENTAGON], // Crown
+  ['#1591a8', BURST], // Peacock
+  ['#5a6ae0', SHIELD], // Rocket
+  ['#f09a3e', DIAMOND], // Pizza
+  ['#8cc63f', CIRCLE], // Frog
+  ['#c0512f', LEAF], // Guitar
+  ['#58b7f0', HEXAGON], // Fish
+  ['#a05ad6', ARCH], // Umbrella
+  ['#d9a520', OCTAGON], // Bell
+  ['#fb7c8c', CIRCLE], // Melon
+  ['#4b8f5a', SQUARE], // Cactus
 ];
 const AVATARS = ['#dc2360', '#5b3fd6', '#0f7f4e', '#c25200', '#0b7391', '#a8329a', '#8a5a00', '#3b64c4', '#b3372a', '#4d6b1f'];
 const $ = (id) => document.getElementById(id);
@@ -56,17 +77,19 @@ const byJoined = (r) => Object.keys(r.players).sort((a, b) => r.players[a].joine
 const isHost = (r) => r.host === me || !r.presence[r.host];
 
 // fn edits the room and returns an error text, or null to save.
-async function transact(ref, fn) {
+async function transact(ref, fn, retries = 3) {
   let err = null;
   try {
     await fb.runTransaction(ref, (r) => {
       err = null;
       if (!r) return r; // empty local cache: Firebase retries with the server value
       err = fn(normalize(r));
-      if (err) return undefined;
+      if (err || err === false) return undefined; // false: nothing left to do
       return Object.keys(r.players).length ? r : null;
     });
   } catch (e) {
+    // 'set': our own pick or tap was written meanwhile. 'maxretry': many players at once.
+    if (retries && /^(set|maxretry)$/.test(e.message)) return transact(ref, fn, retries - 1);
     console.error(e);
     err = 'Connection problem. Try again.';
   }
@@ -74,6 +97,8 @@ async function transact(ref, fn) {
   return err;
 }
 const act = (fn) => conn && transact(conn.ref, fn);
+// Our own pick or tap, written without waiting for anyone else's.
+const put = (what, value) => fb.set(fb.ref(fb.db, `rooms/${conn.code}/game/${what}/${me}`), value).catch(() => toast('Connection problem. Try again.'));
 
 function readName() {
   const name = $('name').value.trim();
@@ -244,7 +269,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape') openChat(false); })
 for (let i = 0; i < 4; i++) {
   const b = document.createElement('button');
   b.className = 'chit';
-  b.onclick = () => { const { pass } = room.game; act((r) => (r.game ? G.pick(r.game, me, pass, i) : null)); };
+  b.onclick = () => { if (room.game.phase === 'pass') put('picks', { pass: room.game.pass, i }); };
   $('hand').append(b);
 }
 
@@ -278,11 +303,12 @@ function renderGame(g) {
   const nameOf = (id) => room.players[id]?.name ?? 'Someone';
   const mine = g.hands[me], four = G.hasFour(mine), ended = g.phase === 'reveal' || g.phase === 'over';
   const ids = ended ? [...g.order].sort((a, b) => g.scores[b] - g.scores[a]) : g.order;
+  const tapped = G.inOrder(g), isIn = (id) => (g.phase === 'race' ? tapped.includes(id) : G.hasPicked(g, id));
   const note = (id) => {
-    const at = g.shown.indexOf(id);
-    if (ended) return `${at === 0 ? 'Called SHOW' : at > 0 ? `Tapped ${at + 1}` : 'Last'}, +${G.points(g, id)}`;
+    const at = tapped.indexOf(id);
+    if (ended) return `${at === 0 ? 'Called SHOW' : g.gained[id] ? `Tapped ${at + 1}` : 'Too late'}, +${g.gained[id] ?? 0}`;
     if (g.phase !== 'pass') return at === 0 ? 'Called SHOW' : at > 0 ? `Tapped ${at + 1}` : 'Not yet';
-    return id in g.picks ? 'Ready' : room.presence[id] ? 'Choosing' : 'Offline';
+    return G.hasPicked(g, id) ? 'Ready' : room.presence[id] ? 'Choosing' : 'Offline';
   };
   const over = g.phase === 'over';
   const rank = (id) => 1 + g.order.filter((p) => g.scores[p] > g.scores[id]).length; // equal scores share a place
@@ -292,14 +318,15 @@ function renderGame(g) {
   $('podium').hidden = !over;
   if (over) $('podium').innerHTML = [ids[1], ids[0], ids[2]].filter(Boolean).map((id) =>
     `<div class="pod">${avatar(id)}<div>${esc(nameOf(id))}</div><small>${g.scores[id]} points</small><div class="block r${rank(id)}">${rank(id)}</div></div>`).join('');
-  $('players').innerHTML = ids.map((id) => `<li data-id="${esc(id)}" class="${id === me ? 'me' : ''} ${room.presence[id] ? '' : 'off'}">
-    ${ended ? `<span class="rank">${rank(id)}</span>` : ''}${avatar(id)}<span class="who">${esc(nameOf(id))}</span><span class="note ${id in g.picks || (g.phase === 'race' && g.shown.includes(id)) ? 'done' : ''}">${note(id)}</span>${room.presence[id] ? '' : kickHTML(id)}<b>${g.scores[id]}</b></li>`).join('');
+  $('players').classList.toggle('many', !ended && ids.length > 8);
+  $('players').innerHTML = ids.map((id) => `<li data-id="${esc(id)}" class="${id === me ? 'me' : ''} ${!ended && isIn(id) ? 'in' : ''} ${room.presence[id] ? '' : 'off'}">
+    ${ended ? `<span class="rank">${rank(id)}</span>` : ''}${avatar(id)}<span class="who">${esc(nameOf(id))}</span><span class="note ${!ended && isIn(id) ? 'done' : ''}">${note(id)}</span>${room.presence[id] ? '' : kickHTML(id)}<b>${g.scores[id]}</b></li>`).join('');
 
   const to = nameOf(g.order[(g.order.indexOf(me) + 1) % g.order.length]);
   const [caller] = g.shown, set = caller && G.ITEMS[g.hands[caller][0]];
   let status;
-  if (g.phase === 'pass') status = four ? 'You have four! Tap SHOW!' : me in g.picks ? `Waiting for the others. You can still change your chit.` : `Choose a chit to pass to ${to}.`;
-  else if (g.phase === 'race') status = g.shown.includes(me) ? 'You are in! Waiting for the last hand.' : `${nameOf(caller)} called SHOW! Tap now!`;
+  if (g.phase === 'pass') status = four ? 'You have four! Tap SHOW!' : G.hasPicked(g, me) ? `Waiting for the others. You can still change your chit.` : `Choose a chit to pass to ${to}.`;
+  else if (g.phase === 'race') status = tapped.includes(me) ? 'You are in! Waiting for the last hand.' : `${nameOf(caller)} called SHOW! Tap now!`;
   else if (g.phase === 'reveal') status = `${nameOf(caller)} had four ${set[0]} ${set[1]}.`;
   else {
     const best = ids.filter((id) => g.scores[id] === g.scores[ids[0]]);
@@ -321,11 +348,11 @@ function renderGame(g) {
       if (isNew) b.classList.add('new');
       else if (!(me in g.got)) b.classList.add('deal'); // no pass yet, so this is a fresh hand
     }
-    b.setAttribute('aria-pressed', g.phase === 'pass' && g.picks[me] === i);
+    b.setAttribute('aria-pressed', g.phase === 'pass' && G.hasPicked(g, me) && g.picks[me].i === i);
     b.disabled = g.phase !== 'pass';
   });
 
-  const mustTap = g.phase === 'race' && !g.shown.includes(me);
+  const mustTap = g.phase === 'race' && !tapped.includes(me);
   if (mustTap && !$('chat').hidden) { openChat(false); $('chatin').blur(); } // the panel can cover TAP!
   $('game').classList.toggle('race', mustTap);
   $('hand').classList.toggle('four', g.phase === 'pass' && four);
@@ -361,24 +388,28 @@ function confetti() {
   }
 }
 
-// Every player's screen runs the clock; timeUp ignores all but the first to report.
+// Every player's screen runs the clock; advance ignores all but the first to report.
 function runTimer(g) {
   const running = g && (g.phase === 'pass' || g.phase === 'race');
-  const waiting = running ? g.order.filter((id) => (g.phase === 'pass' ? !(id in g.picks) : !g.shown.includes(id))) : [];
+  const waiting = running ? G.waitingFor(g) : [];
   const offline = waiting.length > 0 && waiting.every((id) => !room.presence[id]);
-  const key = running ? `${g.phase}/${g.round}/${g.pass}/${offline}` : '';
+  const key = running ? `${g.phase}/${g.round}/${g.pass}/${offline}/${!waiting.length}` : '';
   if (runTimer.key === key) return;
   runTimer.key = key;
   clearTimeout(runTimer.t);
   $('timer').style.visibility = running ? 'visible' : 'hidden';
   if (!running) return;
-  const ms = offline ? OFFLINE_MS : g.phase === 'pass' ? PASS_MS : RACE_MS, { phase, pass } = g;
+  const { phase, pass } = g;
+  // Everyone is in: the first player online moves the game on, the others only if that fails.
+  const first = g.order.find((id) => room.presence[id]) === me;
+  const ms = !waiting.length ? (first ? 0 : 1500) : offline ? OFFLINE_MS : phase === 'pass' ? PASS_MS : RACE_MS;
+  runTimer.t = setTimeout(() => act((r) => (r.game ? G.advance(r.game, phase, pass) : false)), ms);
+  if (!waiting.length) return;
+  if (phase === 'race' && !G.inOrder(g).includes(me)) navigator.vibrate?.(200);
   const bar = $('timer').firstElementChild;
   bar.style.animation = 'none';
   void bar.offsetWidth;
   bar.style.animation = `drain ${ms}ms linear forwards`;
-  if (phase === 'race' && !g.shown.includes(me)) navigator.vibrate?.(200);
-  runTimer.t = setTimeout(() => act((r) => (r.game ? G.timeUp(r.game, phase, pass) : null)), ms);
 }
 
 /* ---------- Buttons ---------- */
@@ -405,7 +436,11 @@ $('start').onclick = () => act((r) => {
   r.game = G.newGame(ids);
   return null;
 });
-$('show').onclick = () => act((r) => (r.game ? G.show(r.game, me) : null));
+$('show').onclick = () => {
+  const g = room.game;
+  if (g.phase === 'race') put('taps', { pass: g.pass, t: fb.serverTimestamp() });
+  else act((r) => (r.game ? G.show(r.game, me, fb.serverTimestamp()) : false));
+};
 $('next').onclick = () => {
   const { round, phase } = room.game;
   act((r) => {
