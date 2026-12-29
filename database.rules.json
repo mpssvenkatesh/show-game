@@ -3,7 +3,52 @@
     ".read": false,
     ".write": false,
     "rooms": {
-      "$code": { ".read": true, ".write": true, ".validate": "$code.matches(/^[A-Z]{4}$/)" }
+      "$code": {
+        ".read": true,
+        ".write": true,
+        ".validate": "$code.matches(/^[A-Z]{4}$/)"
+      }
+    },
+    "chat": {
+      "$code": {
+        ".read": true,
+        ".write": true,
+        ".validate": "$code.matches(/^[A-Z]{4}$/)",
+        "messages": {
+          "$id": {
+            ".validate": "newData.hasChildren(['by', 'name', 'text'])",
+            "by": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 14"
+            },
+            "text": {
+              ".validate": "newData.isString() && newData.val().length <= 160"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "emoji": {
+          "$id": {
+            ".validate": "newData.hasChildren(['e', 't'])",
+            "e": {
+              ".validate": "newData.isString() && newData.val().length <= 8"
+            },
+            "t": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

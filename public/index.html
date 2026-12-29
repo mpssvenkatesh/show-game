@@ -3,31 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b3530">
+<meta name="theme-color" content="#e8f3ff">
 <title>SHOW · Pass the chits, collect four, call SHOW</title>
 <meta name="description" content="The chit-passing game, online with friends. Collect 4 of the same, call SHOW, and don't be the last hand down. Free, 3 to 10 players, no sign-up.">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <main>
   <section id="home">
-    <h1>SHOW</h1>
+    <h1 class="logo" aria-label="SHOW"><span aria-hidden="true">S</span><span aria-hidden="true">H</span><span aria-hidden="true">O</span><span aria-hidden="true">W</span></h1>
     <p class="lead">Pass the chits. Collect four the same. Call SHOW before anyone else.</p>
-    <form id="joinform" autocomplete="off">
+    <form id="joinform" class="card" autocomplete="off">
       <label for="name">Your name</label>
       <input id="name" maxlength="14">
       <button type="button" class="btn" id="create">Create a room</button>
       <label for="code">Or join with a room code</label>
       <div class="row"><input id="code" maxlength="4" autocapitalize="characters" spellcheck="false"><button class="btn alt">Join</button></div>
     </form>
+    <div class="card">
     <h2>How to play</h2>
-    <ol>
+    <ol class="steps">
       <li>Everyone gets 4 chits. Choose one to pass; when all have chosen, the chits move to the next player.</li>
       <li>Got 4 of the same? Tap SHOW for 10 points.</li>
       <li>Everyone else must then tap as fast as they can: 9 points for the first, then 8, 7 and so on. The last one gets 0.</li>
       <li>The highest total after 10 rounds wins.</li>
     </ol>
+    </div>
     <p><a href="https://squadplay.in">More games on SquadPlay</a></p>
   </section>
 
@@ -52,6 +57,13 @@
     <button class="link leave">Leave game</button>
   </section>
 </main>
+<aside id="chat" aria-label="Room chat" hidden>
+  <header><b>Room chat</b><button class="link" id="chatclose">Close</button></header>
+  <div id="chatlist" aria-live="polite"></div>
+  <div id="quick"></div>
+  <form class="row" id="chatform" autocomplete="off"><input id="chatin" maxlength="160" aria-label="Message" placeholder="Say something"><button class="btn">Send</button></form>
+</aside>
+<div id="bar" hidden><button id="chatbtn" aria-expanded="false" aria-controls="chat">Chat<span id="unread" hidden></span></button><span id="emojis" role="group" aria-label="Send an emoji to everyone"></span></div>
 <div id="toast" role="alert" hidden></div>
 <script type="module" src="/app.js"></script>
 </body>

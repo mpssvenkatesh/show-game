@@ -2,6 +2,20 @@ import * as G from './game.js';
 import { firebaseConfig } from './firebase-config.js';
 
 const PASS_MS = 15000, RACE_MS = 6000, OFFLINE_MS = 2000;
+// Colour and shape for each kind of chit, in the order of G.ITEMS.
+const LOOKS = [
+  ['#ffab1f', 'inset(3% round 50% 12%)'], // Mango: leaf
+  ['#ff7f45', 'polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%)'], // Lion: hexagon
+  ['#f0506e', 'inset(6% round 20%)'], // Train: square
+  ['#7d6bf0', 'circle(48%)'], // Moon: circle
+  ['#23b9d3', 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)'], // Kite: diamond
+  ['#b27b52', 'polygon(30% 3%, 70% 3%, 97% 30%, 97% 70%, 70% 97%, 30% 97%, 3% 70%, 3% 30%)'], // Coconut: octagon
+  ['#7e9bc0', 'inset(3% 6% round 50% 50% 12% 12%)'], // Elephant: arch
+  ['#2fb574', 'polygon(4% 4%, 96% 4%, 96% 60%, 50% 100%, 4% 60%)'], // Cricket: shield
+  ['#f5d020', 'polygon(50% 0, 62% 14%, 80% 7%, 84% 25%, 100% 34%, 91% 50%, 100% 66%, 84% 75%, 80% 93%, 62% 86%, 50% 100%, 38% 86%, 20% 93%, 16% 75%, 0 66%, 9% 50%, 0 34%, 16% 25%, 20% 7%, 38% 14%)'], // Sunflower: burst
+  ['#e05cc0', 'polygon(50% 0, 100% 38%, 82% 98%, 18% 98%, 0 38%)'], // Crown: pentagon
+];
+const AVATARS = ['#dc2360', '#5b3fd6', '#0f7f4e', '#c25200', '#0b7391', '#a8329a', '#8a5a00', '#3b64c4', '#b3372a', '#4d6b1f'];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // Kept per tab, so a reload keeps your seat.
@@ -77,7 +91,9 @@ async function createRoom() {
     const code = Array.from({ length: 4 }, () => L[Math.floor(Math.random() * L.length)]).join('');
     const res = await fb.runTransaction(fb.ref(fb.db, `rooms/${code}`), (r) =>
       r ? undefined : { host: me, created: Date.now(), players: { [me]: { name, joined: Date.now() } }, presence: { [me]: true } });
-    if (res.committed) return enter(code);
+    if (!res.committed) continue;
+    await fb.remove(fb.ref(fb.db, `chat/${code}`)); // left over from an older room with this code
+    return enter(code);
   }
   toast('Could not create a room, try again.');
 }
@@ -118,7 +134,8 @@ function enter(code) {
     fb.onDisconnect(presence).remove();
     fb.set(presence, true).catch(console.error);
   });
-  conn = { code, ref, stop() { stopRoom(); stopInfo(); fb.onDisconnect(presence).cancel(); } };
+  const stopChat = listenChat(code);
+  conn = { code, ref, stop() { stopRoom(); stopInfo(); stopChat(); fb.onDisconnect(presence).cancel(); } };
 }
 
 function goHome(msg) {
@@ -139,10 +156,89 @@ function removeFrom(r, id) {
   return null;
 }
 function leave() {
-  const { ref } = conn;
+  const { ref, code } = conn, alone = Object.keys(room.players).length === 1;
   goHome();
   transact(ref, (r) => removeFrom(r, me));
+  if (alone) fb.remove(fb.ref(fb.db, `chat/${code}`)).catch(console.error);
 }
+
+/* ---------- Chat and emojis ---------- */
+// Kept outside the room: a write inside it would cancel a tap that is still being saved.
+const EMOJIS = ['😂', '🔥', '😱', '👏', '😭', '😡'];
+const QUICK = ['Hurry up 😴', 'Nice one!', 'Noooo 😭', 'So close!', 'Too slow 😏', 'One more game?'];
+let unread = 0, lastSent = 0;
+
+function listenChat(code) {
+  let seen = null, shown = {}; // what was there before you joined counts as read
+  return fb.onValue(fb.ref(fb.db, `chat/${code}`), (snap) => {
+    const { messages = {}, emoji = {} } = snap.val() || {};
+    const keys = Object.keys(messages).sort();
+    const fresh = seen ? keys.filter((k) => !seen.has(k) && messages[k].by !== me) : [];
+    if (seen) for (const [id, r] of Object.entries(emoji)) if (r.t !== shown[id]?.t && EMOJIS.includes(r.e)) floatEmoji(id, r.e);
+    seen = new Set(keys);
+    shown = emoji;
+    $('chatlist').innerHTML = keys.map((k) => {
+      const m = messages[k];
+      return m.by === me ? `<div class="msg mine">${esc(m.text)}</div>` : `<div class="msg"><b>${esc(m.name)}</b>${esc(m.text)}</div>`;
+    }).join('') || '<p>No messages yet. Say hi!</p>';
+    $('chatlist').scrollTop = $('chatlist').scrollHeight;
+    if (fresh.length && $('chat').hidden) {
+      const m = messages[fresh.at(-1)];
+      unread += fresh.length;
+      toast(`${m.name}: ${m.text.length > 40 ? m.text.slice(0, 38) + '…' : m.text}`);
+    }
+    showUnread();
+    if (keys.length > 60) fb.update(fb.ref(fb.db, `chat/${code}/messages`), Object.fromEntries(keys.slice(0, -50).map((k) => [k, null]))).catch(console.error);
+  });
+}
+function showUnread() {
+  $('unread').hidden = !unread;
+  $('unread').textContent = unread > 9 ? '9+' : unread;
+}
+function openChat(open) {
+  $('chat').hidden = !open;
+  $('chatbtn').setAttribute('aria-expanded', open);
+  if (!open) return;
+  unread = 0;
+  showUnread();
+  $('toast').hidden = true; // a message preview would sit on top of the text box
+  $('chatlist').scrollTop = $('chatlist').scrollHeight;
+  if (matchMedia('(hover: hover)').matches) $('chatin').focus(); // on phones this would pop the keyboard up
+}
+function tooFast() {
+  if (Date.now() - lastSent < 500) return true;
+  lastSent = Date.now();
+  return false;
+}
+function send(text) {
+  text = text.replace(/\s+/g, ' ').trim();
+  if (!text || !conn) return false;
+  if (tooFast()) { toast('Slow down a little.'); return false; }
+  fb.push(fb.ref(fb.db, `chat/${conn.code}/messages`), { by: me, name: room.players[me].name, text }).catch(() => toast('Message not sent.'));
+  return true;
+}
+function floatEmoji(id, e) {
+  const row = document.querySelector(`main section:not([hidden]) li[data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'float';
+  el.innerHTML = `${e}<small>${esc(room?.players[id]?.name)}</small>`;
+  el.style.left = `${30 + Math.random() * 40}%`;
+  el.style.top = `${Math.min(row ? row.bottom : Infinity, innerHeight - 90)}px`;
+  document.body.append(el);
+  setTimeout(() => el.remove(), 1800);
+}
+$('emojis').innerHTML = EMOJIS.map((e) => `<button>${e}</button>`).join('');
+$('emojis').onclick = (ev) => {
+  const e = ev.target.textContent;
+  if (!conn || !EMOJIS.includes(e) || tooFast()) return;
+  fb.set(fb.ref(fb.db, `chat/${conn.code}/emoji/${me}`), { e, t: Date.now() }).catch(() => toast('Emoji not sent.'));
+};
+$('quick').innerHTML = QUICK.map((q) => `<button>${q}</button>`).join('');
+$('quick').onclick = (ev) => { if (QUICK.includes(ev.target.textContent)) send(ev.target.textContent); };
+$('chatform').onsubmit = (ev) => { ev.preventDefault(); if (send($('chatin').value)) $('chatin').value = ''; };
+$('chatbtn').onclick = () => openChat($('chat').hidden);
+$('chatclose').onclick = () => openChat(false);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') openChat(false); });
 
 /* ---------- Screen ---------- */
 for (let i = 0; i < 4; i++) {
@@ -157,18 +253,21 @@ function render() {
   $('home').hidden = !!room;
   $('lobby').hidden = !room || !!g;
   $('game').hidden = !g;
+  $('bar').hidden = !room;
+  if (!room) { openChat(false); unread = 0; showUnread(); }
   runTimer(g);
   if (!room) return;
   if (g) renderGame(g); else renderLobby();
 }
 
-const kickHTML = (id) => (id !== me && isHost(room) ? `<button data-kick="${id}" aria-label="Remove ${esc(room.players[id].name)}">Remove</button>` : '');
+const avatar = (id) => `<span class="ava" aria-hidden="true" style="--c:${AVATARS[Math.max(0, byJoined(room).indexOf(id)) % 10]}">${esc([...(room.players[id]?.name ?? '?')][0].toUpperCase())}</span>`;
+const kickHTML = (id) => (id !== me && isHost(room) ? `<button data-kick="${esc(id)}" aria-label="Remove ${esc(room.players[id].name)}">Remove</button>` : '');
 
 function renderLobby() {
   const ids = byJoined(room), missing = G.MIN_PLAYERS - ids.length;
   $('roomcode').textContent = conn?.code ?? sessionStorage.getItem('show-room');
-  $('lobbyplayers').innerHTML = ids.map((id) => `<li class="${id === me ? 'me' : ''} ${room.presence[id] ? '' : 'off'}">
-    <span class="who">${esc(room.players[id].name)}</span><span class="note">${id === room.host ? 'Host' : room.presence[id] ? '' : 'Offline'}</span>${kickHTML(id)}</li>`).join('');
+  $('lobbyplayers').innerHTML = ids.map((id) => `<li data-id="${esc(id)}" class="${id === me ? 'me' : ''} ${room.presence[id] ? '' : 'off'}">
+    ${avatar(id)}<span class="who">${esc(room.players[id].name)}</span><span class="note">${id === room.host ? 'Host' : room.presence[id] ? '' : 'Offline'}</span>${kickHTML(id)}</li>`).join('');
   $('lobbyhint').textContent = missing > 0 ? `Share the code with friends. You need ${missing} more to start.`
     : isHost(room) ? 'Start when everyone is in.' : `Waiting for ${room.players[room.host].name} to start.`;
   $('start').hidden = !isHost(room);
@@ -192,9 +291,9 @@ function renderGame(g) {
   $('game').classList.toggle('over', over);
   $('podium').hidden = !over;
   if (over) $('podium').innerHTML = [ids[1], ids[0], ids[2]].filter(Boolean).map((id) =>
-    `<div class="pod"><div>${esc(nameOf(id))}</div><small>${g.scores[id]} points</small><div class="block r${rank(id)}">${rank(id)}</div></div>`).join('');
-  $('players').innerHTML = ids.map((id) => `<li class="${id === me ? 'me' : ''} ${room.presence[id] ? '' : 'off'}">
-    ${ended ? `<span class="rank">${rank(id)}</span>` : ''}<span class="who">${esc(nameOf(id))}</span><span class="note">${note(id)}</span>${room.presence[id] ? '' : kickHTML(id)}<b>${g.scores[id]}</b></li>`).join('');
+    `<div class="pod">${avatar(id)}<div>${esc(nameOf(id))}</div><small>${g.scores[id]} points</small><div class="block r${rank(id)}">${rank(id)}</div></div>`).join('');
+  $('players').innerHTML = ids.map((id) => `<li data-id="${esc(id)}" class="${id === me ? 'me' : ''} ${room.presence[id] ? '' : 'off'}">
+    ${ended ? `<span class="rank">${rank(id)}</span>` : ''}${avatar(id)}<span class="who">${esc(nameOf(id))}</span><span class="note ${id in g.picks || (g.phase === 'race' && g.shown.includes(id)) ? 'done' : ''}">${note(id)}</span>${room.presence[id] ? '' : kickHTML(id)}<b>${g.scores[id]}</b></li>`).join('');
 
   const to = nameOf(g.order[(g.order.indexOf(me) + 1) % g.order.length]);
   const [caller] = g.shown, set = caller && G.ITEMS[g.hands[caller][0]];
@@ -214,15 +313,22 @@ function renderGame(g) {
     const isNew = g.got[me] === i, key = `${g.round}/${g.pass}/${mine[i]}`;
     if (b.dataset.key !== key) {
       b.dataset.key = key;
-      b.innerHTML = `<span>${emoji}</span><small>${word}</small>`;
-      b.classList.remove('new');
-      if (isNew) { void b.offsetWidth; b.classList.add('new'); }
+      if (isNew) flyAway(b);
+      b.style.cssText = `--c:${LOOKS[mine[i]][0]};--s:${LOOKS[mine[i]][1]}`;
+      b.innerHTML = `<span class="shape">${emoji}</span><small>${word}</small>`;
+      b.classList.remove('new', 'deal');
+      void b.offsetWidth;
+      if (isNew) b.classList.add('new');
+      else if (!(me in g.got)) b.classList.add('deal'); // no pass yet, so this is a fresh hand
     }
     b.setAttribute('aria-pressed', g.phase === 'pass' && g.picks[me] === i);
     b.disabled = g.phase !== 'pass';
   });
 
   const mustTap = g.phase === 'race' && !g.shown.includes(me);
+  if (mustTap && !$('chat').hidden) { openChat(false); $('chatin').blur(); } // the panel can cover TAP!
+  $('game').classList.toggle('race', mustTap);
+  $('hand').classList.toggle('four', g.phase === 'pass' && four);
   $('show').hidden = ended;
   $('show').disabled = g.phase === 'race' && !mustTap;
   $('show').textContent = g.phase === 'race' ? 'TAP!' : 'SHOW';
@@ -231,9 +337,21 @@ function renderGame(g) {
   $('next').textContent = over ? 'Play again' : g.round === G.ROUNDS - 1 ? 'Last round' : 'Next round';
 }
 
+// The passed chit leaves to the right as the new one comes in from the left.
+function flyAway(b) {
+  const r = b.getBoundingClientRect(), el = document.createElement('div');
+  if (!r.width) return;
+  el.className = 'chit fly';
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = `${b.style.cssText};left:${r.left}px;top:${r.top}px;width:${r.width}px`;
+  el.innerHTML = b.innerHTML;
+  document.body.append(el);
+  setTimeout(() => el.remove(), 400);
+}
+
 function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const colors = ['#ff5a3c', '#ffd23f', '#fff6df', '#4fc3a1', '#6bb8ff'];
+  const colors = LOOKS.map(([c]) => c);
   for (let i = 0; i < 80; i++) {
     const c = document.createElement('div');
     c.className = 'confetti';
