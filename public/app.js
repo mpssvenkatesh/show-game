@@ -185,9 +185,16 @@ function renderGame(g) {
     if (g.phase !== 'pass') return at === 0 ? 'Called SHOW' : at > 0 ? `Tapped ${at + 1}` : 'Not yet';
     return id in g.picks ? 'Ready' : room.presence[id] ? 'Choosing' : 'Offline';
   };
-  $('round').textContent = `Round ${g.round} of ${G.ROUNDS}`;
+  const over = g.phase === 'over';
+  const rank = (id) => 1 + g.order.filter((p) => g.scores[p] > g.scores[id]).length; // equal scores share a place
+  $('round').textContent = over ? 'Game over' : `Round ${g.round} of ${G.ROUNDS}`;
+  if (over && !$('game').classList.contains('over')) confetti();
+  $('game').classList.toggle('over', over);
+  $('podium').hidden = !over;
+  if (over) $('podium').innerHTML = [ids[1], ids[0], ids[2]].filter(Boolean).map((id) =>
+    `<div class="pod"><div>${esc(nameOf(id))}</div><small>${g.scores[id]} points</small><div class="block r${rank(id)}">${rank(id)}</div></div>`).join('');
   $('players').innerHTML = ids.map((id) => `<li class="${id === me ? 'me' : ''} ${room.presence[id] ? '' : 'off'}">
-    <span class="who">${esc(nameOf(id))}</span><span class="note">${note(id)}</span>${room.presence[id] ? '' : kickHTML(id)}<b>${g.scores[id]}</b></li>`).join('');
+    ${ended ? `<span class="rank">${rank(id)}</span>` : ''}<span class="who">${esc(nameOf(id))}</span><span class="note">${note(id)}</span>${room.presence[id] ? '' : kickHTML(id)}<b>${g.scores[id]}</b></li>`).join('');
 
   const to = nameOf(g.order[(g.order.indexOf(me) + 1) % g.order.length]);
   const [caller] = g.shown, set = caller && G.ITEMS[g.hands[caller][0]];
@@ -221,7 +228,19 @@ function renderGame(g) {
   $('show').textContent = g.phase === 'race' ? 'TAP!' : 'SHOW';
   $('show').classList.toggle('go', mustTap || (g.phase === 'pass' && four));
   $('next').hidden = !ended || (g.phase === 'over' && !isHost(room));
-  $('next').textContent = g.phase === 'over' ? 'Back to the room' : 'Next round';
+  $('next').textContent = over ? 'Play again' : g.round === G.ROUNDS - 1 ? 'Last round' : 'Next round';
+}
+
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const colors = ['#ff5a3c', '#ffd23f', '#fff6df', '#4fc3a1', '#6bb8ff'];
+  for (let i = 0; i < 80; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.cssText = `left:${Math.random() * 100}vw;background:${colors[i % colors.length]};animation-duration:${2 + Math.random() * 2.5}s;animation-delay:${Math.random() * 0.8}s`;
+    setTimeout(() => c.remove(), 5500);
+    document.body.append(c);
+  }
 }
 
 // Every player's screen runs the clock; timeUp ignores all but the first to report.

@@ -33,7 +33,19 @@ input { width: 100%; min-width: 0; font: inherit; font-size: 1.15rem; padding: .
 .players button { font: inherit; font-size: .85rem; color: var(--light); background: var(--bg); border: 0; border-radius: 8px; padding: .4rem .7rem; cursor: pointer; }
 #game .players { margin: .4rem 0 .8rem; }
 .round { margin: 0; color: var(--soft); }
-.status { min-height: 3.2rem; margin: 0; display: grid; place-items: center; text-align: center; font-size: 1.15rem; font-weight: 700; }
+.status { min-height: 3.2rem; overflow-wrap: anywhere; margin: 0; display: grid; place-items: center; text-align: center; font-size: 1.15rem; font-weight: 700; }
+
+#game.over .status { font-size: 2rem; line-height: 1.15; }
+#game.over .timer, #game.over .hand { display: none; }
+.players .rank { width: 1.4rem; font-weight: 800; color: var(--yellow); }
+.podium { display: flex; align-items: flex-end; justify-content: center; gap: .6rem; margin: 1rem 0; text-align: center; }
+.pod { flex: 1; min-width: 0; max-width: 150px; font-weight: 800; }
+.pod div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pod small { color: var(--soft); }
+.pod .block { display: grid; place-items: center; height: 70px; margin-top: .3rem; border-radius: 10px 10px 0 0; background: #f0c9a0; color: var(--ink); font-size: 2.4rem; }
+.pod .r1 { height: 130px; background: var(--yellow); } .pod .r2 { height: 95px; background: #dfe3ea; }
+.confetti { position: fixed; top: -20px; width: 10px; height: 14px; pointer-events: none; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
 
 .timer { height: 6px; border-radius: 3px; background: var(--panel); overflow: hidden; margin-bottom: .9rem; }
 .timer i { display: block; height: 100%; background: var(--yellow); transform-origin: left; }
