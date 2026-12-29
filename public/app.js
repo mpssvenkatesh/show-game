@@ -115,12 +115,28 @@ async function createRoom() {
   for (let tries = 0; tries < 5; tries++) {
     const code = Array.from({ length: 4 }, () => L[Math.floor(Math.random() * L.length)]).join('');
     const res = await fb.runTransaction(fb.ref(fb.db, `rooms/${code}`), (r) =>
-      r ? undefined : { host: me, created: Date.now(), players: { [me]: { name, joined: Date.now() } }, presence: { [me]: true } });
+      r ? undefined : { host: me, created: fb.serverTimestamp(), players: { [me]: { name, joined: Date.now() } }, presence: { [me]: true } });
     if (!res.committed) continue;
     await fb.remove(fb.ref(fb.db, `chat/${code}`)); // left over from an older room with this code
+    clearOldRooms().catch(console.error);
     return enter(code);
   }
   toast('Could not create a room, try again.');
+}
+
+// People mostly just close the tab, so whoever creates a room also deletes the ones that nobody is in
+// and that last started a game (or opened) over a day ago. The rules list only rooms that old, 20 at a time.
+async function clearOldRooms() {
+  // A little over a day, in case this clock is off. The half matters: Firebase rules refuse to compare
+  // query.endAt with now when it is a whole number.
+  const dayAgo = Math.floor(Date.now() - 24.2 * 3600e3) + 0.5;
+  const old = await fb.get(fb.query(fb.ref(fb.db, 'rooms'), fb.orderByChild('created'), fb.endAt(dayAgo), fb.limitToFirst(20)));
+  for (const [code, r] of Object.entries(old.val() || {})) {
+    if (r.presence) continue;
+    // Checked again on the server's copy: someone may have come back meanwhile.
+    const res = await fb.runTransaction(fb.ref(fb.db, `rooms/${code}`), (now) => (!now ? now : now.presence || now.created > dayAgo ? undefined : null));
+    if (res.committed) await fb.remove(fb.ref(fb.db, `chat/${code}`));
+  }
 }
 
 async function joinRoom(code) {
@@ -151,7 +167,7 @@ function enter(code) {
   sessionStorage.setItem('show-room', code);
   const stopRoom = fb.onValue(ref, (snap) => {
     room = normalize(snap.val());
-    if (!room?.players[me]) return goHome('You are no longer in that room.');
+    if (!room?.players[me]) return goHome(room ? 'You are no longer in that room.' : 'The room was closed.');
     render();
   });
   const stopInfo = fb.onValue(fb.ref(fb.db, '.info/connected'), (s) => {
@@ -185,6 +201,18 @@ function leave() {
   goHome();
   transact(ref, (r) => removeFrom(r, me));
   if (alone) fb.remove(fb.ref(fb.db, `chat/${code}`)).catch(console.error);
+}
+
+// Ends the room for everyone: their screens go home when it disappears. The first tap only asks.
+function closeRoom(b) {
+  if (!b.dataset.sure) {
+    b.dataset.sure = b.textContent;
+    b.textContent = 'Tap again to close it for everyone';
+    return setTimeout(() => { b.textContent = b.dataset.sure; delete b.dataset.sure; }, 4000);
+  }
+  const { code } = conn;
+  goHome('Room closed.');
+  for (const k of ['chat', 'rooms']) fb.remove(fb.ref(fb.db, `${k}/${code}`)).catch(() => toast('Connection problem. The room is still open.'));
 }
 
 /* ---------- Chat and emojis ---------- */
@@ -289,6 +317,7 @@ function render() {
   if (!room) { openChat(false); unread = 0; showUnread(); }
   runTimer(g);
   if (!room) return;
+  document.querySelectorAll('.close').forEach((b) => (b.hidden = !isHost(room)));
   if (g) renderGame(g); else renderLobby();
 }
 
@@ -494,6 +523,7 @@ $('start').onclick = () => act((r) => {
   const ids = byJoined(r);
   if (ids.length < G.MIN_PLAYERS) return `You need at least ${G.MIN_PLAYERS} players.`;
   r.game = G.newGame(ids, +$('rounds').value);
+  r.created = fb.serverTimestamp(); // a room still in use is not an old one
   return null;
 });
 $('show').onclick = () => {
@@ -511,6 +541,7 @@ $('next').onclick = () => {
   });
 };
 document.querySelectorAll('.leave').forEach((b) => (b.onclick = leave));
+document.querySelectorAll('.close').forEach((b) => (b.onclick = () => closeRoom(b)));
 document.addEventListener('click', (e) => {
   const { kick: id, skip } = e.target.dataset ?? {};
   if (skip) act((r) => (isHost(r) && r.game ? G.advance(r.game, 'pass', +skip) : false));

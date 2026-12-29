@@ -53,7 +53,15 @@ let seq = 0;
 export const initializeApp = () => ({});
 export const getDatabase = () => ({});
 export const ref = (_db, path = '') => ({ path, key: parts(path).pop() || null });
-export const get = async (r) => snap(r.path, getAt(load(), r.path));
+export const get = async (r) => {
+  let v = getAt(load(), r.path);
+  if (r.by) v = Object.fromEntries(Object.entries(v || {}).filter(([, x]) => (x[r.by] ?? 0) <= r.end).sort(([, a], [, b]) => (a[r.by] ?? 0) - (b[r.by] ?? 0)).slice(0, r.first));
+  return snap(r.path, v);
+};
+export const query = (r, ...parts) => Object.assign({}, r, ...parts);
+export const orderByChild = (by) => ({ by });
+export const endAt = (end) => ({ end });
+export const limitToFirst = (first) => ({ first });
 export const set = (r, v) => setAt(r.path, v);
 export const remove = (r) => setAt(r.path, null);
 export const update = async (r, obj) => { for (const [k, v] of Object.entries(obj)) await setAt(`${r.path}/${k}`, v); };

@@ -3,16 +3,20 @@
     ".read": false,
     ".write": false,
     "rooms": {
+      ".read": "query.orderByChild == 'created' && query.limitToFirst <= 20 && query.endAt <= now - 86400000",
+      ".indexOn": [
+        "created"
+      ],
       "$code": {
         ".read": true,
         ".write": true,
-        ".validate": "$code.matches(/^[A-Z]{4}$/)"
+        ".validate": "$code.matches(/^[A-Z]{4}$/) && newData.hasChildren(['host', 'players'])"
       }
     },
     "chat": {
       "$code": {
         ".read": true,
-        ".write": true,
+        ".write": "!newData.exists() || root.child('rooms/' + $code).exists()",
         ".validate": "$code.matches(/^[A-Z]{4}$/)",
         "messages": {
           "$id": {
