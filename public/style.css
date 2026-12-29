@@ -48,50 +48,77 @@ input { width: 100%; min-width: 0; font: inherit; font-size: 1.15rem; font-weigh
 .ava { flex: none; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: 50%; background: var(--c); color: #fff; font-weight: 800; line-height: 1; padding-top: .1em; }
 .players .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .players .note { color: var(--soft); font-size: .92rem; white-space: nowrap; }
-.players .note.done { color: #0b6b3f; font-weight: 700; }
 .players b { min-width: 2.2rem; text-align: right; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 .players button { font: inherit; font-size: .9rem; font-weight: 700; color: var(--violet-d); background: #ece8fd; border: 0; border-radius: 10px; padding: .35rem .7rem; cursor: pointer; }
-/* Big groups: two columns, with a green row instead of the word */
-.players.many { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.many li { gap: .4rem; padding: .25rem .6rem; min-height: 2.5rem; }
-.many li:nth-child(2) { border-top: 0; }
-.many .ava { width: 1.6rem; height: 1.6rem; font-size: .9rem; }
-.many .note { position: absolute; clip-path: inset(50%); }
-.many .in { background: #d3f3e0; }
-.many b { min-width: 1.6rem; }
 #game .players { margin: .9rem 0 .8rem; }
 .players .rank { width: 1.4rem; font-weight: 800; color: var(--pink); }
 .round { margin: 0; color: var(--soft); font-weight: 700; }
 .status { min-height: 3.2rem; overflow-wrap: anywhere; margin: 0; display: grid; place-items: center; text-align: center; font-size: 1.25rem; line-height: 1.25; font-weight: 700; }
-.race .status { color: var(--pink-d); font-weight: 800; }
+
+/* The table is square; on short phones it is as wide as the screen so the seats fit. */
+@media (min-height: 641px) { #game:not(.ended) .table { aspect-ratio: 1; max-width: 100%; margin-inline: auto; } }
+/* The table: seats sit on its edge at (--x, --y), a point on a square from -1 to 1 */
+.table { position: relative; height: clamp(215px, 100dvh - 345px, 360px); margin: .2rem 0 .8rem; display: grid; place-items: center; }
+.table::before { content: ""; position: absolute; inset: 22px 20px 26px; border-radius: 30px; border: 8px solid #ffab4a; background: radial-gradient(#d8f7e6, #8fdcb6); box-shadow: 0 10px 0 #d97f1f, 0 18px 24px #25204d33, inset 0 6px 14px #0b6b3f40; transition: background-color .25s; }
+.race .table::before { background: radial-gradient(#fff6cf, #ffd04a); }
+.table .status { grid-area: 1 / 1; z-index: 1; width: 52%; min-height: 0; margin: 0; font-size: 1.1rem; line-height: 1.2; }
+#game .players:empty { display: none; }
+.race .table .status { color: var(--pink-d); font-size: 1.3rem; font-weight: 800; }
+.seats { position: absolute; inset: 0; list-style: none; margin: 0; padding: 0; }
+.seats li { position: absolute; left: calc(50% + (50% - 28px) * var(--x)); top: calc(50% + (50% - 30px) * var(--y)); width: 64px; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.seats .ava { width: 2.2rem; height: 2.2rem; box-shadow: 0 0 0 3px #fff, 0 3px 8px #25204d55; }
+.seats .nm { max-width: 100%; margin-top: 2px; padding: 0 .4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 1em; background: #fff; font-size: .78rem; font-weight: 700; }
+.seats b { position: absolute; top: -7px; right: 4px; min-width: 1.35rem; padding: .1em .3em 0; border-radius: 1em; background: var(--ink); color: #fff; font-size: .75rem; text-align: center; }
+.seats .note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.seats .off { opacity: .5; }
+.seats .turn { z-index: 2; }
+.seats .turn .ava { animation: myturn .7s infinite alternate ease-in-out; }
+.seats .in .ava { box-shadow: 0 0 0 4px #23b26d, 0 3px 8px #25204d55; }
+.seats .place { position: absolute; top: -7px; left: 4px; min-width: 1.35rem; padding: .1em .3em 0; border-radius: 1em; background: #0b7a47; color: #fff; font-size: .75rem; font-weight: 800; text-align: center; }
+@keyframes myturn { from { box-shadow: 0 0 0 4px #ffc91f; } to { box-shadow: 0 0 0 9px #ffc91fa0; transform: scale(1.12); } }
+.minis { display: flex; margin-top: -7px; z-index: 1; }
+.minis i { width: 8px; height: 11px; margin: 0 -1px; border-radius: 2px; border: 1px solid #fff; background: var(--violet); }
+/* More than ten: smaller seats, a name only for whoever has the turn */
+.many li { width: 44px; }
+.many .ava { width: 1.6rem; height: 1.6rem; font-size: .85rem; }
+.many .minis, .many li:not(.turn) .nm { display: none; }
+.many .nm { position: absolute; top: 100%; max-width: 80px; }
+.many b, .many .place { top: -9px; right: -1px; min-width: 1.1rem; font-size: .65rem; } .many .place { left: -1px; right: auto; }
+.pointer { position: absolute; left: calc(50% + (50% - 78px) * var(--x)); top: calc(50% + (50% - 72px) * var(--y)); width: 24px; height: 24px; margin: -12px; background: var(--pink); clip-path: polygon(0 12%, 100% 50%, 0 88%, 28% 50%); transition: left .4s, top .4s, rotate .4s; }
+@media (max-height: 640px) { #game:not(.ended) .table .status { font-size: .95rem; } }
+.ended .table { height: auto; margin: 0; } .ended .table::before { display: none; } .ended .table .status { width: auto; min-height: 3.2rem; font-size: 1.25rem; }
+.host { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+.host button { font: inherit; font-size: .95rem; font-weight: 700; padding: .35rem .9rem; border: 0; border-radius: 10px; background: #ece8fd; color: var(--violet-d); cursor: pointer; }
+.fly { position: fixed; z-index: 3; pointer-events: none; }
+.fly.back { aspect-ratio: 3 / 4; border-radius: 7px; border: 3px solid #fff; background: repeating-linear-gradient(45deg, #5b3fd6 0 5px, #7d6bf0 5px 10px); box-shadow: 0 5px 12px #25204d55; }
 
 .timer { height: 10px; border-radius: 5px; background: #fff; box-shadow: inset 0 0 0 2px var(--line); overflow: hidden; margin-bottom: 1rem; }
 .timer i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #dc2360, #ff9d1f 35%, #23b26d); transform-origin: left; }
 @keyframes drain { to { transform: scaleX(0); } }
 
 /* Chits: each kind has its own colour and shape, set in app.js */
-.hand { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-bottom: 1.1rem; }
-.chit { font: inherit; aspect-ratio: 3 / 4; min-width: 0; padding: 0 0 .25rem; border: 0; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; color: var(--ink); cursor: pointer; touch-action: manipulation;
+/* Up to four keep their size and sit in the middle; the fifth makes them all a little narrower */
+.hand { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, calc((100% - 1.5rem) / 4))); justify-content: center; align-items: end; gap: .5rem; margin-bottom: 1.1rem; }
+.chit { container-type: inline-size; font: inherit; aspect-ratio: 3 / 4; min-width: 0; padding: 0 0 .25rem; border: 0; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; color: var(--ink); cursor: pointer; touch-action: manipulation;
   background: linear-gradient(160deg, #fff6 0 38%, #fff0 38.5%), var(--c); box-shadow: inset 0 -5px 0 #0002, 0 5px 12px #25204d2e; transition: transform .2s cubic-bezier(.3, 1.6, .5, 1), box-shadow .2s; }
-.chit .shape { width: 78%; aspect-ratio: 1; display: grid; place-items: center; background: #fff; clip-path: var(--s); font-size: clamp(1.7rem, 9vw, 2.9rem); line-height: 1; }
-.chit small { max-width: 92%; padding: .1em .5em 0; border-radius: 1em; background: #fff; font-size: clamp(.62rem, 2.9vw, .9rem); line-height: 1.45; font-weight: 800; }
+.chit .shape { width: 78%; aspect-ratio: 1; display: grid; place-items: center; background: #fff; clip-path: var(--s); font-size: 48cqw; line-height: 1; }
+.chit small { max-width: 96%; padding: .1em .4em 0; border-radius: 1em; background: #fff; font-size: clamp(.5rem, 14cqw, .9rem); line-height: 1.45; font-weight: 800; }
 .chit:hover:not(:disabled) { transform: translateY(-4px) rotate(-1.5deg); }
-.chit[aria-pressed=true], .chit[aria-pressed=true]:hover { transform: translateY(-10px) rotate(-3deg); box-shadow: 0 0 0 4px #fff, 0 0 0 8px var(--violet), 0 16px 18px #25204d40; }
+.turn .chit { box-shadow: inset 0 -5px 0 #0002, 0 0 0 3px #fff, 0 0 0 6px var(--violet), 0 8px 14px #25204d33; }
+.chit:active:not(:disabled) { transform: scale(.93); }
 .chit.deal { animation: deal .45s cubic-bezier(.3, 1.4, .5, 1) backwards; }
 .chit.deal:nth-child(2) { animation-delay: .07s; } .chit.deal:nth-child(3) { animation-delay: .14s; } .chit.deal:nth-child(4) { animation-delay: .21s; }
-.chit.new { animation: arrive .45s cubic-bezier(.3, 1.3, .5, 1); }
-.chit.fly { position: fixed; pointer-events: none; animation: flyaway .4s ease-in forwards; }
+.chit.new { animation: arrive .4s .3s cubic-bezier(.3, 1.5, .5, 1) backwards; }
 .four .chit { animation: cheer .5s infinite alternate ease-in-out; } .four .chit:nth-child(even) { animation-delay: -.5s; }
 @keyframes deal { from { transform: translateY(60px) scale(.5) rotate(14deg); opacity: 0; } }
-@keyframes arrive { from { transform: translateX(-110px) rotate(-22deg) scale(.8); opacity: 0; } }
-@keyframes flyaway { to { transform: translate(55vw, -40px) rotate(32deg) scale(.7); opacity: 0; } }
+@keyframes arrive { from { transform: scale(.4) rotate(16deg); opacity: 0; } }
 @keyframes cheer { to { transform: translateY(-9px) rotate(2deg); } }
 .show { font-size: 2.4rem; line-height: 1.2; padding: .75rem; margin-bottom: .6rem; border-radius: 22px; letter-spacing: .03em; box-shadow: 0 8px 0 var(--pink-d); }
 .show.go { background: var(--yellow); color: var(--ink); box-shadow: 0 8px 0 var(--yellow-d); animation: pulse .45s infinite alternate ease-in-out; }
 .show.go:active { box-shadow: 0 2px 0 var(--yellow-d) !important; }
 @keyframes pulse { from { outline: 0 solid #ffc91fb0; } to { transform: scale(1.03); outline: 9px solid #ffc91f55; } }
 
-#game.over .status { font-size: 2.1rem; line-height: 1.1; font-weight: 800; }
+#game.over .table .status { font-size: 2.1rem; line-height: 1.1; font-weight: 800; }
 #game.over .timer, #game.over .hand { display: none; }
 .podium { display: flex; align-items: flex-end; justify-content: center; gap: .6rem; margin: 1rem 0; text-align: center; }
 .pod { flex: 1; min-width: 0; max-width: 150px; font-weight: 800; line-height: 1.3; }

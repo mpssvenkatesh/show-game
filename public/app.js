@@ -1,7 +1,7 @@
 import * as G from './game.js';
 import { firebaseConfig } from './firebase-config.js';
 
-const PASS_MS = 30000, RACE_MS = 10000, OFFLINE_MS = 2000;
+const RACE_MS = 10000, OFFLINE_MS = 5000;
 // Shapes behind the picture on a chit.
 const LEAF = 'inset(3% round 50% 12%)';
 const HEXAGON = 'polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%)';
@@ -88,7 +88,7 @@ async function transact(ref, fn, retries = 3) {
       return Object.keys(r.players).length ? r : null;
     });
   } catch (e) {
-    // 'set': our own pick or tap was written meanwhile. 'maxretry': many players at once.
+    // 'set': our own tap was written meanwhile. 'maxretry': many players at once.
     if (retries && /^(set|maxretry)$/.test(e.message)) return transact(ref, fn, retries - 1);
     console.error(e);
     err = 'Connection problem. Try again.';
@@ -97,8 +97,8 @@ async function transact(ref, fn, retries = 3) {
   return err;
 }
 const act = (fn) => conn && transact(conn.ref, fn);
-// Our own pick or tap, written without waiting for anyone else's.
-const put = (what, value) => fb.set(fb.ref(fb.db, `rooms/${conn.code}/game/${what}/${me}`), value).catch(() => toast('Connection problem. Try again.'));
+// Our own race tap, written without waiting for anyone else's.
+const putTap = (value) => fb.set(fb.ref(fb.db, `rooms/${conn.code}/game/taps/${me}`), value).catch(() => toast('Connection problem. Try again.'));
 
 function readName() {
   const name = $('name').value.trim();
@@ -247,7 +247,7 @@ function floatEmoji(id, e) {
   const el = document.createElement('div');
   el.className = 'float';
   el.innerHTML = `${e}<small>${esc(room?.players[id]?.name)}</small>`;
-  el.style.left = `${30 + Math.random() * 40}%`;
+  el.style.left = row && row.width < 120 ? `${Math.max(50, Math.min(innerWidth - 50, row.left + row.width / 2))}px` : `${30 + Math.random() * 40}%`;
   el.style.top = `${Math.min(row ? row.bottom : Infinity, innerHeight - 90)}px`;
   document.body.append(el);
   setTimeout(() => el.remove(), 1800);
@@ -266,10 +266,15 @@ $('chatclose').onclick = () => openChat(false);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') openChat(false); });
 
 /* ---------- Screen ---------- */
-for (let i = 0; i < 4; i++) {
+let drawnPass = null; // so the pass animation runs once
+for (let i = 0; i < 5; i++) { // five on your turn: your four and the one you were passed
   const b = document.createElement('button');
   b.className = 'chit';
-  b.onclick = () => { if (room.game.phase === 'pass') put('picks', { pass: room.game.pass, i }); };
+  b.onclick = () => {
+    const { pass } = room.game;
+    fly(b, seat(G.nextTo(room.game, me)), true);
+    act((r) => (r.game ? G.passChit(r.game, me, pass, i) : false));
+  };
   $('hand').append(b);
 }
 
@@ -288,6 +293,9 @@ function render() {
 const avatar = (id) => `<span class="ava" aria-hidden="true" style="--c:${AVATARS[Math.max(0, byJoined(room).indexOf(id)) % 10]}">${esc([...(room.players[id]?.name ?? '?')][0].toUpperCase())}</span>`;
 const kickHTML = (id) => (id !== me && isHost(room) ? `<button data-kick="${esc(id)}" aria-label="Remove ${esc(room.players[id].name)}">Remove</button>` : '');
 
+// Without a pass timer, one player who wandered off would stop the game.
+const skipHTML = (g, id) => (g.phase === 'pass' && id === g.turn && id !== me && isHost(room) ? `<button data-skip="${g.pass}" aria-label="Pass a chit for ${esc(room.players[id]?.name)}">Skip ${esc(room.players[id]?.name)}</button>` : '');
+
 function renderLobby() {
   const ids = byJoined(room), missing = G.MIN_PLAYERS - ids.length;
   $('roomcode').textContent = conn?.code ?? sessionStorage.getItem('show-room');
@@ -299,16 +307,44 @@ function renderLobby() {
   $('start').disabled = missing > 0;
 }
 
+// Where a player sits on the edge of a square from -1 to 1: you in the middle of the bottom side,
+// then clockwise in passing order, evenly spaced. t is the distance walked along the edge.
+function seatAt(g, id) {
+  const n = g.order.length, t = (8 * ((g.order.indexOf(id) - g.order.indexOf(me) + n) % n)) / n;
+  return t < 1 ? [-t, 1] : t < 3 ? [-1, 2 - t] : t < 5 ? [t - 4, -1] : t < 7 ? [1, t - 6] : [8 - t, 1];
+}
+let pointerAngle = 90;
+
+function drawTable(g, tapped, note) {
+  const playing = g.phase === 'pass' || g.phase === 'race', target = g.phase === 'race' ? g.shown[0] : g.turn;
+  $('pointer').hidden = !playing;
+  $('seats').classList.toggle('many', g.order.length > 10);
+  $('seats').innerHTML = !playing ? '' : g.order.map((id) => {
+    const [x, y] = seatAt(g, id), place = tapped.indexOf(id) + 1;
+    return `<li data-id="${esc(id)}" style="--x:${x};--y:${y}" class="${id === target ? 'turn' : ''} ${place ? 'in' : ''} ${room.presence[id] ? '' : 'off'}">
+      ${avatar(id)}${place ? `<span class="place" aria-hidden="true">${place}</span>` : ''}<span class="minis" aria-hidden="true">${'<i></i>'.repeat(g.hands[id].length)}</span>
+      <span class="nm">${id === me ? 'You' : esc(room.players[id]?.name)}</span><b>${g.scores[id]}<span class="note"> points. ${note(id)}</span></b></li>`;
+  }).join('');
+  $('host').innerHTML = !playing ? '' : skipHTML(g, g.turn) + g.order.filter((id) => !room.presence[id]).map(kickHTML).join('');
+  if (!playing) return;
+  // Turn the short way round instead of spinning back through zero.
+  const [x, y] = seatAt(g, target), angle = (Math.atan2(y, x) * 180) / Math.PI;
+  pointerAngle += ((angle - pointerAngle + 540) % 360 + 360) % 360 - 180;
+  $('pointer').style.cssText = `--x:${x};--y:${y};rotate:${pointerAngle}deg`;
+}
+const seat = (id) => [...$('seats').children].find((li) => li.dataset.id === id)?.firstElementChild;
+
 function renderGame(g) {
   const nameOf = (id) => room.players[id]?.name ?? 'Someone';
   const mine = g.hands[me], four = G.hasFour(mine), ended = g.phase === 'reveal' || g.phase === 'over';
   const ids = ended ? [...g.order].sort((a, b) => g.scores[b] - g.scores[a]) : g.order;
-  const tapped = G.inOrder(g), isIn = (id) => (g.phase === 'race' ? tapped.includes(id) : G.hasPicked(g, id));
+  const tapped = G.inOrder(g), isIn = (id) => g.phase === 'race' && tapped.includes(id);
+  const myTurn = g.phase === 'pass' && g.turn === me;
   const note = (id) => {
     const at = tapped.indexOf(id);
     if (ended) return `${at === 0 ? 'Called SHOW' : g.gained[id] ? `Tapped ${at + 1}` : 'Too late'}, +${g.gained[id] ?? 0}`;
     if (g.phase !== 'pass') return at === 0 ? 'Called SHOW' : at > 0 ? `Tapped ${at + 1}` : 'Not yet';
-    return G.hasPicked(g, id) ? 'Ready' : room.presence[id] ? 'Choosing' : 'Offline';
+    return !room.presence[id] ? 'Offline' : id === g.turn ? 'Passing' : '';
   };
   const over = g.phase === 'over';
   const rank = (id) => 1 + g.order.filter((p) => g.scores[p] > g.scores[id]).length; // equal scores share a place
@@ -318,14 +354,14 @@ function renderGame(g) {
   $('podium').hidden = !over;
   if (over) $('podium').innerHTML = [ids[1], ids[0], ids[2]].filter(Boolean).map((id) =>
     `<div class="pod">${avatar(id)}<div>${esc(nameOf(id))}</div><small>${g.scores[id]} points</small><div class="block r${rank(id)}">${rank(id)}</div></div>`).join('');
-  $('players').classList.toggle('many', !ended && ids.length > 8);
-  $('players').innerHTML = ids.map((id) => `<li data-id="${esc(id)}" class="${id === me ? 'me' : ''} ${!ended && isIn(id) ? 'in' : ''} ${room.presence[id] ? '' : 'off'}">
-    ${ended ? `<span class="rank">${rank(id)}</span>` : ''}${avatar(id)}<span class="who">${esc(nameOf(id))}</span><span class="note ${!ended && isIn(id) ? 'done' : ''}">${note(id)}</span>${room.presence[id] ? '' : kickHTML(id)}<b>${g.scores[id]}</b></li>`).join('');
+  $('game').classList.toggle('ended', ended);
+  $('players').innerHTML = !ended ? '' : ids.map((id) => `<li data-id="${esc(id)}" class="${id === me ? 'me' : ''} ${room.presence[id] ? '' : 'off'}">
+    <span class="rank">${rank(id)}</span>${avatar(id)}<span class="who">${esc(nameOf(id))}</span><span class="note">${note(id)}</span>${room.presence[id] ? '' : kickHTML(id)}<b>${g.scores[id]}</b></li>`).join('');
+  drawTable(g, tapped, note);
 
-  const to = nameOf(g.order[(g.order.indexOf(me) + 1) % g.order.length]);
-  const [caller] = g.shown, set = caller && G.ITEMS[g.hands[caller][0]];
+  const [caller] = g.shown, set = caller && G.ITEMS[G.fourOf(g.hands[caller])];
   let status;
-  if (g.phase === 'pass') status = four ? 'You have four! Tap SHOW!' : G.hasPicked(g, me) ? `Waiting for the others. You can still change your chit.` : `Choose a chit to pass to ${to}.`;
+  if (g.phase === 'pass') status = four ? 'You have four! Tap SHOW!' : myTurn ? `Your turn! Pass to ${nameOf(G.nextTo(g, me))}.` : `${nameOf(g.turn)} is passing to ${G.nextTo(g, g.turn) === me ? 'you' : nameOf(G.nextTo(g, g.turn))}.`;
   else if (g.phase === 'race') status = tapped.includes(me) ? 'You are in! Waiting for the last hand.' : `${nameOf(caller)} called SHOW! Tap now!`;
   else if (g.phase === 'reveal') status = `${nameOf(caller)} had four ${set[0]} ${set[1]}.`;
   else {
@@ -335,22 +371,26 @@ function renderGame(g) {
   if ($('status').textContent !== status) $('status').textContent = status;
 
   // The buttons stay in place across updates, so a tap is never lost to a redraw.
+  const moved = drawnPass !== g.pass;
+  drawnPass = g.pass;
+  $('hand').style.setProperty('--n', mine.length);
   [...$('hand').children].forEach((b, i) => {
-    const [emoji, word] = G.ITEMS[mine[i]];
-    const isNew = g.got[me] === i, key = `${g.round}/${g.pass}/${mine[i]}`;
-    if (b.dataset.key !== key) {
-      b.dataset.key = key;
-      if (isNew) flyAway(b);
-      b.style.cssText = `--c:${LOOKS[mine[i]][0]};--s:${LOOKS[mine[i]][1]}`;
-      b.innerHTML = `<span class="shape">${emoji}</span><small>${word}</small>`;
-      b.classList.remove('new', 'deal');
-      void b.offsetWidth;
-      if (isNew) b.classList.add('new');
-      else if (!(me in g.got)) b.classList.add('deal'); // no pass yet, so this is a fresh hand
-    }
-    b.setAttribute('aria-pressed', g.phase === 'pass' && G.hasPicked(g, me) && g.picks[me].i === i);
-    b.disabled = g.phase !== 'pass';
+    b.hidden = i >= mine.length;
+    b.disabled = !myTurn;
+    if (b.hidden) return;
+    const [emoji, word] = G.ITEMS[mine[i]], [color, shape] = LOOKS[mine[i]];
+    b.style.cssText = `--c:${color};--s:${shape}`;
+    if (b.dataset.word !== word) b.innerHTML = `<span class="shape">${emoji}</span><small>${word}</small>`;
+    b.dataset.word = word;
+    if (!moved) return;
+    b.classList.remove('new', 'deal');
+    void b.offsetWidth;
+    if (!g.last) b.classList.add('deal'); // no pass yet, so this is a fresh hand
+    else if (g.last.to === me && i === mine.length - 1) b.classList.add('new');
   });
+  $('hand').classList.toggle('turn', myTurn);
+  if (moved && g.last && g.last.from !== me && g.phase === 'pass') fly(seat(g.last.from), g.last.to === me ? $('hand').children[mine.length - 1] : seat(g.last.to));
+  if (moved && myTurn) navigator.vibrate?.(60);
 
   const mustTap = g.phase === 'race' && !tapped.includes(me);
   if (mustTap && !$('chat').hidden) { openChat(false); $('chatin').blur(); } // the panel can cover TAP!
@@ -364,16 +404,19 @@ function renderGame(g) {
   $('next').textContent = over ? 'Play again' : g.round === G.ROUNDS - 1 ? 'Last round' : 'Next round';
 }
 
-// The passed chit leaves to the right as the new one comes in from the left.
-function flyAway(b) {
-  const r = b.getBoundingClientRect(), el = document.createElement('div');
-  if (!r.width) return;
-  el.className = 'chit fly';
+// A chit crosses the table. Yours shows its face, everyone else's stays face down.
+function fly(from, to, face) {
+  const a = from?.getBoundingClientRect(), b = to?.getBoundingClientRect();
+  if (!a?.width || !b?.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const el = document.createElement('div'), w = face ? a.width : 34;
+  el.className = face ? 'chit fly' : 'fly back';
   el.setAttribute('aria-hidden', 'true');
-  el.style.cssText = `${b.style.cssText};left:${r.left}px;top:${r.top}px;width:${r.width}px`;
-  el.innerHTML = b.innerHTML;
+  el.style.cssText = `${face ? from.style.cssText : ''};width:${w}px;left:${a.left + (a.width - w) / 2}px;top:${a.top}px`;
+  if (face) el.innerHTML = from.innerHTML;
   document.body.append(el);
-  setTimeout(() => el.remove(), 400);
+  const dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top - a.top;
+  el.animate([{ transform: 'none' }, { transform: `translate(${dx / 2}px, ${dy / 2 - 24}px) rotate(12deg) scale(1.1)`, offset: 0.5 }, { transform: `translate(${dx}px, ${dy}px) rotate(20deg) scale(${face ? 0.35 : 0.8})` }], { duration: 420, easing: 'ease-in-out', fill: 'forwards' });
+  setTimeout(() => el.remove(), 420);
 }
 
 function confetti() {
@@ -388,7 +431,8 @@ function confetti() {
   }
 }
 
-// Every player's screen runs the clock; advance ignores all but the first to report.
+// The clock: only the race is timed. Passing waits, except for a player who has lost connection.
+// Every player's screen runs it; advance ignores all but the first to report.
 function runTimer(g) {
   const running = g && (g.phase === 'pass' || g.phase === 'race');
   const waiting = running ? G.waitingFor(g) : [];
@@ -397,15 +441,15 @@ function runTimer(g) {
   if (runTimer.key === key) return;
   runTimer.key = key;
   clearTimeout(runTimer.t);
-  $('timer').style.visibility = running ? 'visible' : 'hidden';
-  if (!running) return;
+  $('timer').style.visibility = running && g.phase === 'race' ? 'visible' : 'hidden';
+  if (!running || (g.phase === 'pass' && !offline)) return;
   const { phase, pass } = g;
   // Everyone is in: the first player online moves the game on, the others only if that fails.
   const first = g.order.find((id) => room.presence[id]) === me;
-  const ms = !waiting.length ? (first ? 0 : 1500) : offline ? OFFLINE_MS : phase === 'pass' ? PASS_MS : RACE_MS;
+  const ms = !waiting.length ? (first ? 0 : 1500) : offline ? OFFLINE_MS : RACE_MS;
   runTimer.t = setTimeout(() => act((r) => (r.game ? G.advance(r.game, phase, pass) : false)), ms);
-  if (!waiting.length) return;
-  if (phase === 'race' && !G.inOrder(g).includes(me)) navigator.vibrate?.(200);
+  if (!waiting.length || phase === 'pass') return;
+  if (!G.inOrder(g).includes(me)) navigator.vibrate?.(200);
   const bar = $('timer').firstElementChild;
   bar.style.animation = 'none';
   void bar.offsetWidth;
@@ -438,7 +482,7 @@ $('start').onclick = () => act((r) => {
 });
 $('show').onclick = () => {
   const g = room.game;
-  if (g.phase === 'race') put('taps', { pass: g.pass, t: fb.serverTimestamp() });
+  if (g.phase === 'race') putTap({ pass: g.pass, t: fb.serverTimestamp() });
   else act((r) => (r.game ? G.show(r.game, me, fb.serverTimestamp()) : false));
 };
 $('next').onclick = () => {
@@ -452,7 +496,8 @@ $('next').onclick = () => {
 };
 document.querySelectorAll('.leave').forEach((b) => (b.onclick = leave));
 document.addEventListener('click', (e) => {
-  const id = e.target.dataset?.kick;
+  const { kick: id, skip } = e.target.dataset ?? {};
+  if (skip) act((r) => (isHost(r) && r.game ? G.advance(r.game, 'pass', +skip) : false));
   if (id) act((r) => (isHost(r) ? removeFrom(r, id) : 'Only the host can remove players.'));
 });
 

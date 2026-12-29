@@ -9,7 +9,8 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap">
+<!-- media switch: the game must not wait for the font on a slow connection -->
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -27,9 +28,9 @@
     <div class="card">
     <h2>How to play</h2>
     <ol class="steps">
-      <li>Everyone gets 4 chits. Choose one to pass; when all have chosen, the chits move to the next player.</li>
-      <li>Got 4 of the same? Tap SHOW. You get as many points as there are players.</li>
-      <li>Everyone else must then tap as fast as they can. Each tap earns one point less than the one before, and the last player gets 0.</li>
+      <li>Everyone gets 4 chits. On your turn, tap one to pass it to the next player. Then it is their turn.</li>
+      <li>Got 4 of the same? Tap SHOW at any time. You get as many points as there are players.</li>
+      <li>Everyone else must then tap within 10 seconds, as fast as they can. Each tap earns one point less than the one before, and the last player gets 0.</li>
       <li>The highest total after 10 rounds wins.</li>
     </ol>
     </div>
@@ -47,12 +48,17 @@
 
   <section id="game" hidden>
     <p class="round" id="round"></p>
-    <p class="status" id="status" role="status"></p>
+    <div class="table">
+      <p class="status" id="status" role="status"></p>
+      <ul class="seats" id="seats"></ul>
+      <div class="pointer" id="pointer" aria-hidden="true"></div>
+    </div>
     <div class="podium" id="podium" aria-hidden="true" hidden></div>
     <div class="timer" id="timer"><i></i></div>
     <div class="hand" id="hand"></div>
     <button class="btn show" id="show">SHOW</button>
     <button class="btn" id="next" hidden></button>
+    <div class="host" id="host"></div>
     <ul class="players" id="players"></ul>
     <button class="link leave">Leave game</button>
   </section>

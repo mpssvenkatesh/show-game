@@ -1,6 +1,6 @@
 // SHOW rules. Pure functions on a plain game object `g`.
-// Picks and race taps are written straight to g.picks / g.taps by each player, so nobody waits for
-// anyone else's write. Both carry the pass number, so one that lands late is ignored.
+// Race taps are written straight to g.taps by each player, so nobody waits for anyone else's write.
+// They carry the pass number, so one that lands after its race is ignored.
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 20;
 export const ROUNDS = 10;
@@ -19,7 +19,8 @@ function shuffle(a) {
   }
   return a;
 }
-export const hasFour = (hand) => hand.every((k) => k === hand[0]);
+export const fourOf = (hand) => hand.find((k) => hand.filter((x) => x === k).length === 4);
+export const hasFour = (hand) => fourOf(hand) !== undefined;
 
 export function newGame(ids) {
   const g = { order: ids, round: 1, pass: 0, scores: Object.fromEntries(ids.map((id) => [id, 0])) };
@@ -33,19 +34,30 @@ function deal(g) {
     const deck = shuffle(kinds.flatMap((k) => [k, k, k, k]));
     g.hands = Object.fromEntries(g.order.map((id, i) => [id, deck.slice(i * 4, i * 4 + 4)]));
   } while (Object.values(g.hands).some(hasFour));
-  Object.assign(g, { phase: 'pass', pass: g.pass + 1, picks: {}, got: {}, taps: {}, shown: [], gained: {} });
+  // The first turn moves round the table: whoever starts holds one chit fewer than the rest.
+  const turn = g.order[(g.round - 1) % g.order.length];
+  Object.assign(g, { phase: 'pass', pass: g.pass + 1, turn, last: null, taps: {}, shown: [], gained: {} });
 }
 
 // Firebase drops empty objects and arrays.
 export function normalize(g) {
-  g.picks ||= {};
-  g.got ||= {};
   g.taps ||= {};
   g.shown ||= [];
   g.gained ||= {};
 }
 
-export const hasPicked = (g, id) => g.picks[id]?.pass === g.pass;
+export const nextTo = (g, id) => g.order[(g.order.indexOf(id) + 1) % g.order.length];
+
+// On your turn, chit number i of your hand goes to the next player, who then has the turn.
+export function passChit(g, id, pass, i) {
+  if (g.phase !== 'pass' || g.pass !== pass || g.turn !== id || !(i in g.hands[id])) return false;
+  const to = nextTo(g, id);
+  g.hands[to].push(...g.hands[id].splice(i, 1));
+  g.last = { from: id, to };
+  g.turn = to;
+  g.pass++;
+  return null;
+}
 
 // Who is in, in order: the caller, then by the server's time of each tap. Settled once the race ends.
 export function inOrder(g) {
@@ -57,7 +69,7 @@ export function inOrder(g) {
 
 // Players the game is still waiting for.
 export function waitingFor(g) {
-  if (g.phase === 'pass') return g.order.filter((id) => !hasPicked(g, id));
+  if (g.phase === 'pass') return [g.turn];
   if (g.phase !== 'race') return [];
   const left = g.order.filter((id) => !inOrder(g).includes(id));
   return left.length > 1 ? left : []; // the last one is last, no need to wait
@@ -73,27 +85,20 @@ export function show(g, id, now) {
   return null;
 }
 
-// Ends the pass or the race, because everyone is in or time is up. False if someone already did.
+// Moves the game on without the players it waits for: passes for whoever has the turn, or ends the race.
+// False if that already happened.
 export function advance(g, phase, pass) {
   if (g.phase !== phase || g.pass !== pass) return false;
-  if (phase === 'pass') moveChits(g); else finish(g);
+  if (phase === 'pass') return passChit(g, g.turn, pass, autoPick(g.hands[g.turn]));
+  finish(g);
   return null;
 }
 
-function moveChits(g) {
-  const at = Object.fromEntries(g.order.map((id) => [id, hasPicked(g, id) ? g.picks[id].i : autoPick(g.hands[id])]));
-  const sent = g.order.map((id) => g.hands[id][at[id]]);
-  g.order.forEach((id, i) => { g.hands[id][at[id]] = sent[(i || g.order.length) - 1]; });
-  g.got = at;
-  g.picks = {};
-  g.pass++;
-}
-
-// A chit the hand has fewest of, for players who ran out of time.
+// A chit the hand has fewest of, for players who are offline or skipped.
 export function autoPick(hand) {
   const count = (k) => hand.filter((x) => x === k).length;
   const least = Math.min(...hand.map(count));
-  return shuffle([0, 1, 2, 3].filter((i) => count(hand[i]) === least))[0];
+  return shuffle([...hand.keys()].filter((i) => count(hand[i]) === least))[0];
 }
 
 // SHOW earns one point per player in the game, each tap after it one less, and the last player 0.
