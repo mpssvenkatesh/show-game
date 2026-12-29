@@ -31,7 +31,7 @@
       <li>Everyone gets 4 chits. On your turn, tap one to pass it to the next player. Then it is their turn.</li>
       <li>Got 4 of the same? Tap SHOW at any time. You get as many points as there are players.</li>
       <li>Everyone else must then tap within 10 seconds, as fast as they can. Each tap earns one point less than the one before, and the last player gets 0.</li>
-      <li>The highest total after 10 rounds wins.</li>
+      <li>The highest total after the last round wins. The host picks 3, 5 or 10 rounds.</li>
     </ol>
     </div>
     <p><a href="https://squadplay.in">More games on SquadPlay</a></p>
@@ -42,6 +42,10 @@
     <p class="lead" id="lobbyhint"></p>
     <button class="btn alt" id="share">Share room link</button>
     <ul class="players" id="lobbyplayers"></ul>
+    <div id="roundsrow">
+      <label for="rounds">How many rounds?</label>
+      <select id="rounds"><option value="3">3 rounds, quick game</option><option value="5">5 rounds</option><option value="10" selected>10 rounds, full game</option></select>
+    </div>
     <button class="btn" id="start">Start game</button>
     <button class="link leave">Leave room</button>
   </section>

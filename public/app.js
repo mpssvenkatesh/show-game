@@ -303,7 +303,7 @@ function renderLobby() {
     ${avatar(id)}<span class="who">${esc(room.players[id].name)}</span><span class="note">${id === room.host ? 'Host' : room.presence[id] ? '' : 'Offline'}</span>${kickHTML(id)}</li>`).join('');
   $('lobbyhint').textContent = missing > 0 ? `Share the code with friends. You need ${missing} more to start.`
     : isHost(room) ? 'Start when everyone is in.' : `Waiting for ${room.players[room.host].name} to start.`;
-  $('start').hidden = !isHost(room);
+  $('start').hidden = $('roundsrow').hidden = !isHost(room);
   $('start').disabled = missing > 0;
 }
 
@@ -348,7 +348,7 @@ function renderGame(g) {
   };
   const over = g.phase === 'over';
   const rank = (id) => 1 + g.order.filter((p) => g.scores[p] > g.scores[id]).length; // equal scores share a place
-  $('round').textContent = over ? 'Game over' : `Round ${g.round} of ${G.ROUNDS}`;
+  $('round').textContent = over ? 'Game over' : `Round ${g.round} of ${g.rounds}`;
   if (over && !$('game').classList.contains('over')) confetti();
   $('game').classList.toggle('over', over);
   $('podium').hidden = !over;
@@ -401,7 +401,7 @@ function renderGame(g) {
   $('show').textContent = g.phase === 'race' ? 'TAP!' : 'SHOW';
   $('show').classList.toggle('go', mustTap || (g.phase === 'pass' && four));
   $('next').hidden = !ended || (g.phase === 'over' && !isHost(room));
-  $('next').textContent = over ? 'Play again' : g.round === G.ROUNDS - 1 ? 'Last round' : 'Next round';
+  $('next').textContent = over ? 'Play again' : g.round === g.rounds - 1 ? 'Last round' : 'Next round';
 }
 
 // A chit crosses the table. Yours shows its face, everyone else's stays face down.
@@ -477,7 +477,7 @@ $('start').onclick = () => act((r) => {
   if (!isHost(r)) return 'Only the host can start.';
   const ids = byJoined(r);
   if (ids.length < G.MIN_PLAYERS) return `You need at least ${G.MIN_PLAYERS} players.`;
-  r.game = G.newGame(ids);
+  r.game = G.newGame(ids, +$('rounds').value);
   return null;
 });
 $('show').onclick = () => {

@@ -3,7 +3,7 @@
 // They carry the pass number, so one that lands after its race is ignored.
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 20;
-export const ROUNDS = 10;
+export const ROUNDS = [3, 5, 10]; // the host picks one
 // One kind per player, so at least MAX_PLAYERS of them. Colours and shapes are in app.js, same order.
 export const ITEMS = [
   ['🍓', 'Strawberry'], ['🦁', 'Lion'], ['🚂', 'Train'], ['🌙', 'Moon'], ['🪁', 'Kite'],
@@ -22,8 +22,8 @@ function shuffle(a) {
 export const fourOf = (hand) => hand.find((k) => hand.filter((x) => x === k).length === 4);
 export const hasFour = (hand) => fourOf(hand) !== undefined;
 
-export function newGame(ids) {
-  const g = { order: ids, round: 1, pass: 0, scores: Object.fromEntries(ids.map((id) => [id, 0])) };
+export function newGame(ids, rounds = 10) {
+  const g = { order: ids, rounds: ROUNDS.includes(rounds) ? rounds : 10, round: 1, pass: 0, scores: Object.fromEntries(ids.map((id) => [id, 0])) };
   deal(g);
   return g;
 }
@@ -41,6 +41,7 @@ function deal(g) {
 
 // Firebase drops empty objects and arrays.
 export function normalize(g) {
+  g.rounds ||= 10; // games started before the host could choose
   g.taps ||= {};
   g.shown ||= [];
   g.gained ||= {};
@@ -109,7 +110,7 @@ function finish(g) {
     g.gained[id] = at < 0 || at === g.order.length - 1 ? 0 : g.order.length - at;
     g.scores[id] += g.gained[id];
   }
-  g.phase = g.round >= ROUNDS ? 'over' : 'reveal';
+  g.phase = g.round >= g.rounds ? 'over' : 'reveal';
 }
 
 export function nextRound(g, round) {

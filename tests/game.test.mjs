@@ -10,7 +10,8 @@ const tap = (g, id, t, pass = g.pass) => { g.taps[id] = { pass, t }; };
 assert(G.ITEMS.length >= G.MAX_PLAYERS);
 const turns = {};
 for (let n = G.MIN_PLAYERS; n <= G.MAX_PLAYERS; n++) for (let t = 0; t < 30; t++) {
-  let g = G.newGame(ids(n));
+  const rounds = G.ROUNDS[t % 3];
+  let g = G.newGame(ids(n), rounds);
   while (g.phase !== 'over') {
     const start = total(g), first = g.pass;
     assert(!Object.values(g.hands).some(G.hasFour), 'nobody is dealt four');
@@ -34,7 +35,7 @@ for (let n = G.MIN_PLAYERS; n <= G.MAX_PLAYERS; n++) for (let t = 0; t < 30; t++
     [who, ...rest].forEach((id, i, all) => assert.equal(g.scores[id] - before[id], i === all.length - 1 ? 0 : n - i));
     if (g.phase === 'reveal') { const r = g.round; G.nextRound(g, r); G.nextRound(g, r); assert.equal(g.round, r + 1); }
   }
-  assert.equal(g.round, G.ROUNDS);
+  assert.equal(g.round, rounds);
 }
 
 // One at a time: the chit goes to the next player, then it is their turn. The last player passes to the first.
@@ -76,4 +77,6 @@ G.removePlayer(g, 'p4');
 assert.equal(g.phase, 'race');
 G.removePlayer(g, 'p1'); // two left
 assert.equal(G.removePlayer(G.newGame(ids(3)), 'p1'), false);
+assert.equal(G.newGame(ids(3), 999).rounds, 10);
+const old = G.newGame(ids(3)); delete old.rounds; G.normalize(old); assert.equal(old.rounds, 10); // started before this version
 console.log('ok, usual turns per round:', Object.entries(turns).map(([n, t]) => `${n}p ${t.sort((a, b) => a - b)[t.length >> 1]}`).join(', '));

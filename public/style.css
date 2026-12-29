@@ -28,7 +28,8 @@ a { color: var(--violet-d); font-weight: 600; }
 
 label { display: block; font-weight: 700; margin: 1.1rem 0 .3rem; }
 label:first-child { margin-top: 0; }
-input { width: 100%; min-width: 0; font: inherit; font-size: 1.15rem; font-weight: 600; padding: .6rem .9rem; border-radius: 14px; border: 2px solid #8f8ab5; background: #fff; color: var(--ink); }
+#roundsrow { margin: 1rem 0; }
+input, select { width: 100%; min-width: 0; font: inherit; font-size: 1.15rem; font-weight: 600; padding: .6rem .9rem; border-radius: 14px; border: 2px solid #8f8ab5; background: #fff; color: var(--ink); }
 #code { text-transform: uppercase; letter-spacing: .2em; }
 .row { display: flex; gap: .6rem; }
 .btn { display: block; width: 100%; font: inherit; font-size: 1.2rem; font-weight: 800; padding: .65rem 1.2rem; border: 0; border-radius: 16px; background: var(--pink); color: #fff; box-shadow: 0 5px 0 var(--pink-d); cursor: pointer; touch-action: manipulation; transition: transform .08s, box-shadow .08s, filter .15s; }
